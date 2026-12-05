@@ -1,7 +1,7 @@
 /* 분야 카테고리 + 분야별 전문 어휘(기본 12개씩, 앱에서 AI로 더 추가 가능)
    vocab 항목: [단어, 품사, 뜻, 예문]  — 새 단어는 맨 끝에 추가 */
 window.CATEGORIES = [
-  { id: "politics", en: "Politics & International Relations", ko: "정치·국제관계", icon: "🏛️", vocab: [
+  { id: "politics", en: "Politics & International Relations", ko: "정치·국제관계", icon: "🏛️", count: 232, vocab: [
     ["sovereignty", "n.", "주권", "Critics argued the trade deal would erode national sovereignty."],
     ["multilateralism", "n.", "다자주의", "The summit was framed as a test of multilateralism in a fragmented world."],
     ["geopolitical leverage", "phr.", "지정학적 영향력·지렛대", "Energy exports give the country considerable geopolitical leverage."],
@@ -15,7 +15,7 @@ window.CATEGORIES = [
     ["populism", "n.", "포퓰리즘", "Populism thrives on the claim that elites have betrayed ordinary people."],
     ["ratify", "v.", "비준하다", "The treaty must be ratified by all member states before it takes effect."],
   ]},
-  { id: "realestate", en: "Real Estate & Property", ko: "부동산", icon: "🏠", vocab: [
+  { id: "realestate", en: "Real Estate & Property", ko: "부동산", icon: "🏠", count: 236, vocab: [
     ["mortgage", "n.", "주택담보대출", "Rising interest rates have pushed mortgage repayments sharply higher."],
     ["yield", "n.", "(임대)수익률", "Rental yields in the city centre have fallen below four per cent."],
     ["appreciation", "n.", "(자산 가치) 상승", "Buyers were betting on long-term capital appreciation."],
@@ -29,7 +29,7 @@ window.CATEGORIES = [
     ["equity", "n.", "(부동산의) 순자산 가치", "Many homeowners have built up substantial equity in their properties."],
     ["speculative", "adj.", "투기적인", "Speculative buying inflated prices well beyond local incomes."],
   ]},
-  { id: "crafts", en: "Crafts & Material Culture", ko: "공예·물질문화", icon: "🏺", vocab: [
+  { id: "crafts", en: "Crafts & Material Culture", ko: "공예·물질문화", icon: "🏺", count: 241, vocab: [
     ["craftsmanship", "n.", "장인 정신, 솜씨", "The chair is a showcase of meticulous craftsmanship."],
     ["artisanal", "adj.", "장인의, 수공의", "Artisanal production cannot easily compete on price."],
     ["provenance", "n.", "출처, 내력", "The provenance of the textile can be traced to a 17th-century workshop."],
@@ -43,7 +43,7 @@ window.CATEGORIES = [
     ["intangible heritage", "phr.", "무형 유산", "The craft was inscribed on UNESCO's list of intangible cultural heritage."],
     ["revival", "n.", "부활, 재유행", "Hand-weaving is enjoying a revival among young makers."],
   ]},
-  { id: "interior", en: "Interior & Spatial Design", ko: "인테리어·공간디자인", icon: "🛋️", vocab: [
+  { id: "interior", en: "Interior & Spatial Design", ko: "인테리어·공간디자인", icon: "🛋️", count: 228, vocab: [
     ["spatial flow", "phr.", "공간의 흐름·동선", "Removing the wall dramatically improved the spatial flow."],
     ["circulation", "n.", "동선", "The plan separates public and private circulation."],
     ["focal point", "phr.", "시선이 모이는 중심 요소", "The fireplace serves as the room's focal point."],
@@ -57,7 +57,7 @@ window.CATEGORIES = [
     ["adaptive reuse", "phr.", "용도 전환 재사용", "The warehouse is a fine example of adaptive reuse."],
     ["ergonomic", "adj.", "인체공학적인", "Ergonomic seating reduces strain during long working hours."],
   ]},
-  { id: "law", en: "Law & Legal Studies", ko: "법·법학", icon: "⚖️", vocab: [
+  { id: "law", en: "Law & Legal Studies", ko: "법·법학", icon: "⚖️", count: 244, vocab: [
     ["jurisdiction", "n.", "관할권", "The court ruled that it lacked jurisdiction over the case."],
     ["precedent", "n.", "판례, 선례", "The ruling set an important precedent for privacy cases."],
     ["liability", "n.", "법적 책임", "The company denied liability for the accident."],
@@ -71,7 +71,7 @@ window.CATEGORIES = [
     ["intellectual property", "phr.", "지식재산", "AI-generated images raise thorny intellectual property questions."],
     ["enforceable", "adj.", "집행 가능한, 강제할 수 있는", "Verbal agreements are not always legally enforceable."],
   ]},
-  { id: "hospitality", en: "Hospitality & Tourism", ko: "호텔·관광", icon: "🛎️", vocab: [
+  { id: "hospitality", en: "Hospitality & Tourism", ko: "호텔·관광", icon: "🛎️", count: 251, vocab: [
     ["overtourism", "n.", "과잉 관광", "Venice has introduced an entry fee to tackle overtourism."],
     ["occupancy rate", "phr.", "객실 점유율", "Hotel occupancy rates recovered to pre-pandemic levels."],
     ["guest experience", "phr.", "고객 경험", "Small touches can transform the guest experience."],
@@ -85,7 +85,7 @@ window.CATEGORIES = [
     ["authenticity", "n.", "진정성, 고유함", "Travellers increasingly seek authenticity over luxury."],
     ["hospitable", "adj.", "환대하는, 친절한", "The locals were remarkably hospitable."],
   ]},
-  { id: "marketing", en: "Marketing & Communication", ko: "마케팅·커뮤니케이션", icon: "📣", vocab: [
+  { id: "marketing", en: "Marketing & Communication", ko: "마케팅·커뮤니케이션", icon: "📣", count: 250, vocab: [
     ["positioning", "n.", "포지셔닝", "The brand's positioning shifted from budget to premium."],
     ["target audience", "phr.", "타깃 고객층", "The campaign failed to resonate with its target audience."],
     ["resonate with", "phr.", "~의 공감을 얻다", "Stories resonate with people far more than statistics."],
@@ -99,7 +99,7 @@ window.CATEGORIES = [
     ["word of mouth", "phr.", "입소문", "The restaurant grew entirely through word of mouth."],
     ["crisis communication", "phr.", "위기 커뮤니케이션", "Their crisis communication was swift and transparent."],
   ]},
-  { id: "urban", en: "Urban Studies & Infrastructure", ko: "도시학·인프라", icon: "🏙️", vocab: [
+  { id: "urban", en: "Urban Studies & Infrastructure", ko: "도시학·인프라", icon: "🏙️", count: 251, vocab: [
     ["urban sprawl", "phr.", "도시 무분별 확산", "Urban sprawl increases car dependency."],
     ["densification", "n.", "고밀화", "Densification near transit hubs can curb sprawl."],
     ["public realm", "phr.", "공공 영역(거리·광장 등)", "Investment in the public realm revitalised the high street."],
@@ -113,7 +113,7 @@ window.CATEGORIES = [
     ["placemaking", "n.", "장소 만들기", "Community-led placemaking turned the car park into a plaza."],
     ["retrofit", "v./n.", "개보수하다; 개보수", "Retrofitting old buildings is greener than demolishing them."],
   ]},
-  { id: "art", en: "Art & Art History", ko: "미술·미술사", icon: "🎨", vocab: [
+  { id: "art", en: "Art & Art History", ko: "미술·미술사", icon: "🎨", count: 241, vocab: [
     ["iconography", "n.", "도상(학)", "The painting's iconography draws on medieval symbolism."],
     ["avant-garde", "n./adj.", "아방가르드, 전위적인", "The avant-garde rejected academic conventions."],
     ["chiaroscuro", "n.", "명암법", "Caravaggio's dramatic chiaroscuro heightens the tension."],
@@ -127,7 +127,7 @@ window.CATEGORIES = [
     ["aesthetic", "n./adj.", "미학; 미적인", "The work's minimalist aesthetic belies its political content."],
     ["restitution", "n.", "(약탈 문화재의) 반환", "Calls for the restitution of colonial-era artefacts are growing."],
   ]},
-  { id: "architecture", en: "Design & Architecture", ko: "디자인·건축", icon: "📐", vocab: [
+  { id: "architecture", en: "Design & Architecture", ko: "디자인·건축", icon: "📐", count: 250, vocab: [
     ["façade", "n.", "건물 정면, 외관", "The glass façade reflects the surrounding trees."],
     ["load-bearing", "adj.", "하중을 지지하는", "You can't remove a load-bearing wall without support."],
     ["cantilever", "n./v.", "캔틸레버(외팔보)", "The upper floor cantilevers dramatically over the river."],
@@ -141,7 +141,7 @@ window.CATEGORIES = [
     ["site-specific", "adj.", "장소 특정적인", "The pavilion was conceived as a site-specific response."],
     ["elevation", "n.", "입면도", "The architect presented the plans and elevations."],
   ]},
-  { id: "history", en: "History & Civilization", ko: "역사·문명", icon: "📜", vocab: [
+  { id: "history", en: "History & Civilization", ko: "역사·문명", icon: "📜", count: 237, vocab: [
     ["historiography", "n.", "사학사, 역사 서술", "Historiography studies how history itself has been written."],
     ["primary source", "phr.", "1차 사료", "Letters and diaries are invaluable primary sources."],
     ["hegemony", "n.", "패권, 헤게모니", "British naval hegemony shaped 19th-century trade."],
@@ -155,7 +155,7 @@ window.CATEGORIES = [
     ["anachronism", "n.", "시대착오", "Judging the past by today's values risks anachronism."],
     ["turning point", "phr.", "전환점", "The printing press marked a turning point in European history."],
   ]},
-  { id: "philosophy", en: "Philosophy & Ethics", ko: "철학·윤리", icon: "🦉", vocab: [
+  { id: "philosophy", en: "Philosophy & Ethics", ko: "철학·윤리", icon: "🦉", count: 242, vocab: [
     ["utilitarianism", "n.", "공리주의", "Utilitarianism judges actions by their consequences."],
     ["deontology", "n.", "의무론", "Deontology holds that some acts are wrong regardless of outcome."],
     ["moral relativism", "phr.", "도덕적 상대주의", "Moral relativism struggles to condemn obvious injustice."],
@@ -169,7 +169,7 @@ window.CATEGORIES = [
     ["contingent", "adj.", "우연적인; ~에 달린", "Our values are partly contingent on culture."],
     ["paradox", "n.", "역설", "The paradox of tolerance troubles liberal societies."],
   ]},
-  { id: "economics", en: "Economics & Finance", ko: "경제·금융", icon: "📈", vocab: [
+  { id: "economics", en: "Economics & Finance", ko: "경제·금융", icon: "📈", count: 246, vocab: [
     ["inflation", "n.", "인플레이션", "Central banks raised rates to tame inflation."],
     ["monetary policy", "phr.", "통화정책", "Monetary policy acts with long and variable lags."],
     ["fiscal stimulus", "phr.", "재정 부양책", "The government unveiled a large fiscal stimulus."],
@@ -183,7 +183,7 @@ window.CATEGORIES = [
     ["diversify", "v.", "분산 투자하다, 다각화하다", "Investors diversify to reduce risk."],
     ["austerity", "n.", "긴축", "Austerity measures sparked mass protests."],
   ]},
-  { id: "startups", en: "Entrepreneurship & Startups", ko: "창업·스타트업", icon: "🚀", vocab: [
+  { id: "startups", en: "Entrepreneurship & Startups", ko: "창업·스타트업", icon: "🚀", count: 237, vocab: [
     ["scalable", "adj.", "확장 가능한", "Investors want a scalable business model."],
     ["product-market fit", "phr.", "제품-시장 적합성", "Don't scale before you find product-market fit."],
     ["pivot", "n./v.", "사업 방향 전환(하다)", "The startup pivoted from games to workplace chat."],
@@ -197,7 +197,7 @@ window.CATEGORIES = [
     ["go-to-market strategy", "phr.", "시장 진출 전략", "Their go-to-market strategy targets small agencies."],
     ["traction", "n.", "(초기) 성장 지표, 견인력", "The app gained traction among students."],
   ]},
-  { id: "tech", en: "Technology & Artificial Intelligence", ko: "기술·인공지능", icon: "🤖", vocab: [
+  { id: "tech", en: "Technology & Artificial Intelligence", ko: "기술·인공지능", icon: "🤖", count: 252, vocab: [
     ["algorithmic bias", "phr.", "알고리즘 편향", "Algorithmic bias can entrench discrimination in hiring."],
     ["large language model", "phr.", "대규모 언어 모델", "Large language models predict the next token."],
     ["training data", "phr.", "학습 데이터", "The quality of training data shapes model behaviour."],
@@ -211,7 +211,7 @@ window.CATEGORIES = [
     ["obsolete", "adj.", "구식의, 쓸모없어진", "Some skills will become obsolete faster than expected."],
     ["augment", "v.", "증강하다, 보강하다", "AI should augment human judgement, not replace it."],
   ]},
-  { id: "environment", en: "Environment & Sustainability", ko: "환경·지속가능성", icon: "🌿", vocab: [
+  { id: "environment", en: "Environment & Sustainability", ko: "환경·지속가능성", icon: "🌿", count: 249, vocab: [
     ["decarbonisation", "n.", "탈탄소화", "Decarbonisation of heavy industry is the hardest part."],
     ["net zero", "phr.", "탄소 중립", "The country pledged to reach net zero by 2050."],
     ["biodiversity", "n.", "생물다양성", "Biodiversity loss threatens food security."],
@@ -225,7 +225,7 @@ window.CATEGORIES = [
     ["deplete", "v.", "고갈시키다", "Over-fishing has depleted cod stocks."],
     ["just transition", "phr.", "정의로운 전환", "A just transition protects workers in fossil-fuel regions."],
   ]},
-  { id: "lifestyle", en: "Travel, Lifestyle & Food", ko: "여행·라이프스타일·음식", icon: "🍷", vocab: [
+  { id: "lifestyle", en: "Travel, Lifestyle & Food", ko: "여행·라이프스타일·음식", icon: "🍷", count: 242, vocab: [
     ["culinary", "adj.", "요리의", "Lyon is famous for its culinary traditions."],
     ["terroir", "n.", "테루아(땅·기후가 주는 고유 풍미)", "The wine expresses its terroir."],
     ["off the beaten track", "phr.", "인적이 드문 곳에", "We found a village off the beaten track."],
@@ -239,7 +239,7 @@ window.CATEGORIES = [
     ["work-life balance", "phr.", "일과 삶의 균형", "Moving abroad improved my work-life balance."],
     ["understated", "adj.", "절제된, 은은한", "The hotel's understated elegance won me over."],
   ]},
-  { id: "education", en: "Education & Pedagogy", ko: "교육·교수법", icon: "🎓", vocab: [
+  { id: "education", en: "Education & Pedagogy", ko: "교육·교수법", icon: "🎓", count: 245, vocab: [
     ["pedagogy", "n.", "교수법, 교육학", "Her pedagogy emphasises learning by making."],
     ["curriculum", "n.", "교육과정", "The new curriculum puts more weight on critical thinking."],
     ["formative assessment", "phr.", "형성평가", "Formative assessment guides learning while it happens."],
@@ -253,7 +253,7 @@ window.CATEGORIES = [
     ["metacognition", "n.", "메타인지", "Metacognition means thinking about one's own thinking."],
     ["lifelong learning", "phr.", "평생 학습", "Lifelong learning is essential in a changing economy."],
   ]},
-  { id: "psychology", en: "Psychology & Behavioral Science", ko: "심리학·행동과학", icon: "🧠", vocab: [
+  { id: "psychology", en: "Psychology & Behavioral Science", ko: "심리학·행동과학", icon: "🧠", count: 246, vocab: [
     ["cognitive bias", "phr.", "인지 편향", "Confirmation bias is the most pervasive cognitive bias."],
     ["confirmation bias", "phr.", "확증 편향", "Confirmation bias makes us ignore inconvenient evidence."],
     ["nudge", "n./v.", "넛지(부드러운 개입)", "Default options nudge people towards saving."],
@@ -267,7 +267,7 @@ window.CATEGORIES = [
     ["self-efficacy", "n.", "자기 효능감", "Small wins boost self-efficacy."],
     ["conformity", "n.", "동조", "Asch's experiments demonstrated the power of conformity."],
   ]},
-  { id: "health", en: "Health & Wellness", ko: "건강·웰니스", icon: "🩺", vocab: [
+  { id: "health", en: "Health & Wellness", ko: "건강·웰니스", icon: "🩺", count: 252, vocab: [
     ["chronic", "adj.", "만성의", "Chronic stress damages the immune system."],
     ["sedentary", "adj.", "주로 앉아서 지내는", "A sedentary lifestyle raises the risk of heart disease."],
     ["preventive care", "phr.", "예방 의료", "Investing in preventive care saves money long-term."],
@@ -281,7 +281,7 @@ window.CATEGORIES = [
     ["circadian rhythm", "phr.", "생체 리듬", "Night shifts disrupt the circadian rhythm."],
     ["alleviate", "v.", "완화하다", "Gentle exercise can alleviate back pain."],
   ]},
-  { id: "fashion", en: "Fashion & Textile", ko: "패션·텍스타일", icon: "🧵", vocab: [
+  { id: "fashion", en: "Fashion & Textile", ko: "패션·텍스타일", icon: "🧵", count: 252, vocab: [
     ["fast fashion", "phr.", "패스트 패션", "Fast fashion encourages us to treat clothes as disposable."],
     ["silhouette", "n.", "실루엣", "The collection revived the boxy 1980s silhouette."],
     ["drape", "v./n.", "(천이) 늘어지다; 드레이프", "Silk drapes beautifully on the body."],
@@ -295,7 +295,7 @@ window.CATEGORIES = [
     ["capsule wardrobe", "phr.", "캡슐 옷장(최소한의 기본 옷)", "A capsule wardrobe simplifies daily choices."],
     ["trend forecasting", "phr.", "트렌드 예측", "Trend forecasting now relies heavily on data."],
   ]},
-  { id: "graduate", en: "Graduate Academic English", ko: "대학원 학술 영어", icon: "📚", vocab: [
+  { id: "graduate", en: "Graduate Academic English", ko: "대학원 학술 영어", icon: "📚", count: 247, vocab: [
     ["literature review", "phr.", "선행연구 검토", "The literature review reveals a clear gap."],
     ["methodology", "n.", "연구 방법론", "Please justify your choice of methodology."],
     ["hypothesis", "n.", "가설", "The data do not support the hypothesis."],

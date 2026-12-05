@@ -278,3 +278,40 @@
 .r-toolbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .r-toolbar::-webkit-scrollbar { display: none; }
 .r-toolbar .tog { flex: none; }
+
+/* vocab: 검색 · 세부 영역 · 문제 */
+.seg4 { grid-template-columns: repeat(4, 1fr); }
+.seg4 a { font-size: 13px; padding: 8px 4px; }
+.search-box { margin-bottom: 10px; }
+.search-box .input { border-radius: 999px; padding: 11px 16px; }
+.sub-chips { margin-bottom: 10px; }
+.sub-chips button { font-size: 12.5px; padding: 6px 12px; }
+.prog { height: 6px; background: var(--bg-soft); border-radius: 99px; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--mint); border-radius: 99px; transition: width .3s var(--ease); }
+.mst { font-size: 11px; font-weight: 800; color: var(--mint); background: var(--mint-soft); border-radius: 6px; padding: 0 6px; }
+.wr-cat { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
+.vc { margin-bottom: 0; }
+.q-top { display: flex; justify-content: space-between; margin: 10px 2px 6px; }
+.quiz-card { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 26px 18px 22px; margin: 14px 0; text-align: center; }
+.q-label { font-size: 12.5px; font-weight: 700; color: var(--muted); margin-bottom: 10px; }
+.q-word { font-family: var(--read); font-size: 30px; font-weight: 600; line-height: 1.25; margin-bottom: 8px; }
+.q-word.ko { font-family: "Pretendard Variable", Pretendard, sans-serif; font-size: 22px; font-weight: 800; }
+.q-sent { font-family: var(--read); font-size: 18px; line-height: 1.6; text-align: left; }
+.q-sent.small { font-size: 15px; color: var(--ink-2); margin-top: 10px; }
+.q-hint { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 18px; letter-spacing: .08em; margin-top: 12px; }
+.choices { display: flex; flex-direction: column; gap: 8px; }
+.choices button { text-align: left; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 15.5px; font-weight: 650; transition: border-color .15s, background .15s; }
+.choices.en button { font-family: var(--read); font-size: 17px; font-weight: 600; }
+.choices button:hover:not([disabled]) { border-color: var(--ink); }
+.choices button.right { border-color: var(--mint); background: var(--mint-soft); color: #1E6B4A; }
+.choices button.wrong { border-color: var(--berry); background: var(--berry-soft); color: var(--berry); }
+.choices button[disabled]:not(.right):not(.wrong) { opacity: .55; }
+.answer-box.spell input { flex: 1; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; font-size: 18px; font-family: var(--read); }
+.q-fb { margin-top: 14px; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; animation: fadeUp .25s var(--ease); }
+.q-fb.ok { background: var(--mint-soft); }
+.q-fb.ng { background: var(--berry-soft); }
+.q-fb-t { font-weight: 800; font-size: 14px; margin-bottom: 4px; }
+.q-fb.ok .q-fb-t { color: #1E6B4A; }
+.q-fb.ng .q-fb-t { color: var(--berry); }
+.q-ans { font-family: var(--read); font-size: 20px; }
+.score-big { font-size: 34px; font-weight: 800; margin-top: 6px; }

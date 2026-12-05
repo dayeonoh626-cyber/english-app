@@ -33,6 +33,7 @@
     notes: [],           // 표현 노트 [{ phrase, why, src, date }]
     writings: [],        // 첨삭 기록 [{ kind, text, result, articleId, prompt, date }]
     extraVocab: {},      // cat → AI가 더 만든 단어
+    vstats: {},          // 단어 → [맞힘, 틀림]
     chat: null,
     discuss: {},
     hiddenSeeds: [],     // 지운 샘플 글
@@ -192,7 +193,7 @@
           else if (parts[2] === "discuss") discussView(parts[1]);
           else reader(parts[1]);
           break;
-        case "vocab": vocabView(parts[1], parts[2]); break;
+        case "vocab": vocabView(parts[1], parts[2], parts[3]); break;
         case "write": writeView(parts[1], parts[2]); break;
         case "chat": chatView(); break;
         case "settings": settingsView(); break;
@@ -939,90 +940,349 @@
   }
 
   /* ================= VOCAB ================= */
-  function vocabView(sub, arg) {
-    const tabs = `<div class="seg">${[["", "분야별"], ["saved", "내 단어장"], ["review", "복습"]].map(([k, l]) => `<a href="#/vocab${k ? "/" + k : ""}" class="${(sub || "") === k || (k === "" && sub === "cat") ? "on" : ""}">${l}</a>`).join("")}</div>`;
-    if (sub === "saved") return savedView(tabs);
-    if (sub === "review") return reviewView(tabs);
-    if (sub === "cat") return vocabCat(tabs, arg);
-    view.innerHTML = `
-      <div class="page-head"><h1>Specialized Vocabulary</h1><p>분야별 전문 어휘 · 읽다가 저장한 단어 · 간격 반복 복습</p></div>
-      ${tabs}
-      <div class="vocab-cats">${CATS.map((c) => `<a href="#/vocab/cat/${c.id}" class="vc"><span>${c.icon}</span><span class="vc-t"><b>${esc(c.en)}</b><span class="small muted">${esc(c.ko)} · ${c.vocab.length + (S.extraVocab[c.id] || []).length}개</span></span><span class="ic-arrow">›</span></a>`).join("")}</div>`;
+  // 분야별 단어 파일(js/data/vocab/<id>.json)은 그 분야를 열 때만 불러와요
+  const vocabCache = {};
+  async function loadVocab(id) {
+    if (vocabCache[id]) return vocabCache[id];
+    const c = catById(id);
+    let subs;
+    try {
+      const r = await fetch(`js/data/vocab/${id}.json`);
+      if (!r.ok) throw new Error(r.status);
+      subs = (await r.json()).subs;
+    } catch (e) {
+      subs = [{ en: "Core", ko: "핵심", words: c.vocab }];
+    }
+    const list = [], seen = new Set();
+    subs.forEach((s, si) => s.words.forEach(([word, pos, ko, example, example_ko]) => {
+      const k = word.toLowerCase();
+      if (seen.has(k)) return;
+      seen.add(k);
+      list.push({ word, pos, ko, example, example_ko: example_ko || "", sub: si, cat: id });
+    }));
+    (S.extraVocab[id] || []).forEach((w) => { const k = w.word.toLowerCase(); if (!seen.has(k)) { seen.add(k); list.push(Object.assign({ sub: -1, cat: id }, w)); } });
+    return (vocabCache[id] = { subs, list });
   }
-  function vocabCat(tabs, id) {
+  const vocabCount = (c) => (c.count || c.vocab.length) + (S.extraVocab[c.id] || []).length;
+  const vstat = (w) => S.vstats[w.toLowerCase()] || [0, 0];
+  const mastered = (w) => { const [ok, ng] = vstat(w); return ok >= 2 && ok > ng; };
+  const norm = (s) => String(s || "").toLowerCase();
+  function matchWord(v, q) { q = norm(q).trim(); return !q || norm(v.word).includes(q) || norm(v.ko).includes(q) || norm(v.example).includes(q); }
+
+  function vocabTabs(cur) {
+    return `<div class="seg seg4">${[["", "분야별"], ["quiz", "문제 풀기"], ["saved", "내 단어장"], ["review", "카드 복습"]].map(([k, l]) => `<a href="#/vocab${k ? "/" + k : ""}" class="${cur === k ? "on" : ""}">${l}</a>`).join("")}</div>`;
+  }
+
+  function vocabView(sub, arg, arg2) {
+    if (sub === "saved") return savedView();
+    if (sub === "review") return reviewView(arg);
+    if (sub === "cat") return vocabCat(arg, arg2);
+    if (sub === "quiz") return arg ? quizSetup(arg) : quizHome();
+    const total = CATS.reduce((n, c) => n + vocabCount(c), 0);
+    view.innerHTML = `
+      <div class="page-head"><h1>Specialized Vocabulary</h1><p>${CATS.length}개 분야 · 전문 어휘 ${total.toLocaleString()}개</p></div>
+      ${vocabTabs("")}
+      <div class="search-box"><input class="input" id="gq" placeholder="🔍 전체 분야에서 검색 (영어·한국어)" autocomplete="off" /></div>
+      <div id="gres"></div>
+      <div class="vocab-cats" id="vcats">${CATS.map((c) => `<a href="#/vocab/cat/${c.id}" class="vc"><span>${c.icon}</span><span class="vc-t"><b>${esc(c.en)}</b><span class="small muted">${esc(c.ko)} · ${vocabCount(c)}개</span></span><span class="ic-arrow">›</span></a>`).join("")}</div>`;
+    let tm;
+    $("#gq").oninput = (e) => {
+      clearTimeout(tm);
+      const q = e.target.value.trim();
+      tm = setTimeout(async () => {
+        if (q.length < 2) { $("#gres").innerHTML = ""; $("#vcats").classList.remove("hidden"); return; }
+        $("#gres").innerHTML = loading("검색 중…");
+        const all = await Promise.all(CATS.map((c) => loadVocab(c.id)));
+        if ($("#gq").value.trim() !== q) return;
+        const hits = [];
+        all.forEach((d) => d.list.forEach((v) => { if (matchWord(v, q)) hits.push(v); }));
+        // 단어 자체가 일치하는 것을 먼저
+        hits.sort((a, b) => (norm(b.word).startsWith(norm(q)) - norm(a.word).startsWith(norm(q))) || (norm(b.word).includes(norm(q)) - norm(a.word).includes(norm(q))));
+        $("#vcats").classList.add("hidden");
+        $("#gres").innerHTML = `<p class="small muted" style="margin:0 2px 8px">${hits.length}개 찾음${hits.length > 60 ? " · 위 60개만 보여요" : ""}</p><div class="word-list" id="gl">${hits.slice(0, 60).map((v) => wordRow(v, true)).join("")}</div>`;
+        bindWordRows($("#gl"), hits);
+      }, 250);
+    };
+  }
+
+  async function vocabCat(id, subArg) {
     const c = catById(id);
     if (!c) return vocabView();
-    const extra = S.extraVocab[id] || [];
-    const all = c.vocab.map(([word, pos, ko, example]) => ({ word, pos, ko, example })).concat(extra);
-    let hide = sessionStorage.getItem("depth-hideko") === "1";
+    view.innerHTML = `${back("#/vocab", "분야 목록")}<div class="page-head"><h1>${c.icon} ${esc(c.en)}</h1><p>${esc(c.ko)}</p></div>${loading("단어를 불러오는 중…")}`;
+    const { subs, list } = await loadVocab(id);
+    if (location.hash.indexOf("#/vocab/cat/" + id) !== 0) return;
+    let sub = subArg != null && subArg !== "" ? +subArg : null;
+    let q = "", shown = 50;
+    let hide = sessionStorage.getItem("mongle-hideko") === "1";
+    const subCount = (i) => list.filter((v) => v.sub === i).length;
+    const doneN = list.filter((v) => mastered(v.word)).length;
     view.innerHTML = `
       ${back("#/vocab", "분야 목록")}
-      <div class="page-head"><h1>${c.icon} ${esc(c.en)}</h1><p>${esc(c.ko)} · ${all.length}개</p></div>
-      <div class="row" style="margin-bottom:12px;flex-wrap:wrap"><button class="tog ${hide ? "on" : ""}" id="hideKo">뜻 가리기</button><a class="tog" href="#/vocab/review/${id}">🃏 이 분야 카드 복습</a><a class="tog" href="#/cat/${id}">📰 이 분야 읽기</a></div>
-      <div class="word-list ${hide ? "hide-ko" : ""}" id="wl">${all.map((v) => wordRow(v, c.id)).join("")}</div>
-      <button class="btn btn-ghost btn-block" style="margin-top:14px" id="more">✨ AI로 12개 더 만들기</button>`;
-    bindWordRows($("#wl"), all, c.id);
-    $("#hideKo").onclick = (e) => { hide = !hide; sessionStorage.setItem("depth-hideko", hide ? "1" : "0"); e.currentTarget.classList.toggle("on", hide); $("#wl").classList.toggle("hide-ko", hide); };
+      <div class="page-head"><h1>${c.icon} ${esc(c.en)}</h1><p>${esc(c.ko)} · ${list.length}개 · 익힌 단어 ${doneN}개</p></div>
+      <div class="prog"><i style="width:${(doneN / list.length) * 100}%"></i></div>
+      <div class="grid-2" style="margin:14px 0 12px"><a class="btn" id="goQuiz" href="#/vocab/quiz/${id}">🧩 문제 풀기</a><a class="btn btn-ghost" href="#/vocab/review/${id}">🃏 카드 복습</a></div>
+      <div class="search-box"><input class="input" id="q" placeholder="🔍 이 분야에서 검색" autocomplete="off" /></div>
+      <div class="topic-chips sub-chips" id="subs">
+        <button data-s="" class="${sub == null ? "on" : ""}">전체 ${list.length}</button>
+        ${subs.map((s, i) => `<button data-s="${i}" class="${sub === i ? "on" : ""}">${esc(s.ko)} ${subCount(i)}</button>`).join("")}
+        ${list.some((v) => v.sub === -1) ? `<button data-s="-1" class="${sub === -1 ? "on" : ""}">✨ AI 추가 ${subCount(-1)}</button>` : ""}
+      </div>
+      <div class="row-between" style="margin-bottom:10px"><span class="small muted" id="cnt"></span><button class="tog ${hide ? "on" : ""}" id="hideKo">뜻 가리기</button></div>
+      <div class="word-list ${hide ? "hide-ko" : ""}" id="wl"></div>
+      <button class="btn btn-ghost btn-block hidden" style="margin-top:12px" id="moreList">더 보기</button>
+      <button class="btn btn-ghost btn-block" style="margin-top:14px" id="more">✨ AI로 12개 더 만들기</button>
+      <a class="btn btn-ghost btn-block" style="margin-top:8px" href="#/cat/${id}">📰 이 분야 읽기 자료</a>`;
+    const filtered = () => list.filter((v) => (sub == null || v.sub === sub) && matchWord(v, q));
+    function draw() {
+      const f = filtered();
+      $("#cnt").textContent = `${f.length}개${sub != null && subs[sub] ? " · " + subs[sub].en : ""}`;
+      $("#wl").innerHTML = f.length ? f.slice(0, shown).map((v) => wordRow(v)).join("") : `<div class="card center small muted">검색 결과가 없어요</div>`;
+      bindWordRows($("#wl"), f);
+      $("#moreList").classList.toggle("hidden", f.length <= shown);
+      $("#moreList").textContent = `더 보기 (${f.length - shown}개 남음)`;
+      $("#goQuiz").href = `#/vocab/quiz/${id}` + (sub != null ? "/" + sub : "");
+    }
+    draw();
+    $$("#subs button").forEach((b) => (b.onclick = () => {
+      sub = b.dataset.s === "" ? null : +b.dataset.s; shown = 50;
+      $$("#subs button").forEach((x) => x.classList.toggle("on", x === b));
+      draw();
+    }));
+    let tm;
+    $("#q").oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { q = e.target.value; shown = 50; draw(); }, 150); };
+    $("#moreList").onclick = () => { shown += 50; draw(); };
+    $("#hideKo").onclick = (e) => { hide = !hide; sessionStorage.setItem("mongle-hideko", hide ? "1" : "0"); e.currentTarget.classList.toggle("on", hide); $("#wl").classList.toggle("hide-ko", hide); };
     $("#more").onclick = async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "만드는 중…";
       try {
-        const words = await AI.moreVocab({ category: c.en, exclude: all.map((v) => v.word) });
-        const have = new Set(all.map((v) => v.word.toLowerCase()));
+        const words = await AI.moreVocab({ category: c.en, exclude: list.map((v) => v.word) });
+        const have = new Set(list.map((v) => v.word.toLowerCase()));
         const fresh = words.filter((w) => w.word && !have.has(w.word.toLowerCase()));
-        S.extraVocab[id] = extra.concat(fresh); save();
+        S.extraVocab[id] = (S.extraVocab[id] || []).concat(fresh); save();
+        delete vocabCache[id];
         toast(`${fresh.length}개 추가했어요`);
         route();
       } catch (err) { toast(err.message); b.disabled = false; b.textContent = "✨ AI로 12개 더 만들기"; }
     };
   }
-  function wordRow(v, cat) {
+
+  function wordRow(v, showCat) {
     const k = v.word.toLowerCase();
+    const c = showCat && catById(v.cat);
     return `<div class="wr" data-k="${esc(k)}">
-      <div class="wr-top"><b>${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span><span style="flex:1"></span>${sayBtn(v.word, "sm")}<button class="star ${S.saved[k] ? "on" : ""}" aria-label="저장">${S.saved[k] ? "★" : "☆"}</button></div>
+      <div class="wr-top"><b>${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span>${mastered(v.word) ? `<span class="mst" title="문제에서 익힌 단어">✓</span>` : ""}<span style="flex:1"></span>${sayBtn(v.word, "sm")}<button class="star ${S.saved[k] ? "on" : ""}" aria-label="저장">${S.saved[k] ? "★" : "☆"}</button></div>
       <div class="wr-ko">${esc(v.ko)}</div>
       ${v.example ? `<div class="wr-ex">${esc(v.example)} <button class="mini-btn" data-say="${esc(v.example)}">🔊</button></div>` : ""}
       ${v.example_ko ? `<div class="wr-exko">${esc(v.example_ko)}</div>` : ""}
+      ${c ? `<div class="wr-cat">${c.icon} ${esc(c.ko)}</div>` : ""}
     </div>`;
   }
-  function bindWordRows(root, list, cat) {
+  function saveWord(v) {
+    const k = v.word.toLowerCase();
+    if (!S.saved[k]) S.saved[k] = { word: v.word, pos: v.pos || "", ko: v.ko, def: v.def || "", example: v.example || "", example_ko: v.example_ko || "", cat: v.cat || "", date: Date.now(), box: 0, due: 0 };
+  }
+  function bindWordRows(root, list) {
     $$(".wr", root).forEach((row) => {
       $(".wr-ko", row).onclick = () => row.classList.toggle("peek");
       $(".star", row).onclick = (e) => {
         const k = row.dataset.k, v = list.find((x) => x.word.toLowerCase() === k);
         if (S.saved[k]) { delete S.saved[k]; e.currentTarget.textContent = "☆"; e.currentTarget.classList.remove("on"); }
-        else { S.saved[k] = { word: v.word, pos: v.pos || "", ko: v.ko, def: v.def || "", example: v.example || "", cat: v.cat || cat, date: Date.now(), box: 0, due: 0 }; e.currentTarget.textContent = "★"; e.currentTarget.classList.add("on"); }
+        else { saveWord(v); e.currentTarget.textContent = "★"; e.currentTarget.classList.add("on"); }
         save();
       };
     });
   }
-  function savedView(tabs) {
+  function savedView() {
     const list = Object.values(S.saved).sort((a, b) => b.date - a.date);
     const due = list.filter((w) => (w.due || 0) <= Date.now()).length;
     view.innerHTML = `
-      <div class="page-head"><h1>내 단어장</h1><p>${list.length}개 · 오늘 복습할 단어 ${due}개</p></div>
-      ${tabs}
-      ${list.length ? `<a class="btn btn-block" href="#/vocab/review" style="margin-bottom:14px">🃏 복습 시작 (${due}개)</a>
-        <div class="word-list" id="wl">${list.map((v) => wordRow(v, v.cat)).join("")}</div>`
-        : `<div class="card center muted">아직 저장한 단어가 없어요.<br/>읽기 자료에서 단어를 누르고 ☆를 누르면 여기에 모여요.</div>`}`;
-    if (list.length) bindWordRows($("#wl"), list, "");
+      <div class="page-head"><h1>내 단어장</h1><p>${list.length}개 · 오늘 복습할 단어 ${due}개 · 문제에서 틀린 단어도 자동으로 모여요</p></div>
+      ${vocabTabs("saved")}
+      ${list.length ? `<div class="grid-2" style="margin-bottom:12px"><a class="btn" href="#/vocab/quiz/saved">🧩 문제 풀기</a><a class="btn btn-ghost" href="#/vocab/review">🃏 카드 복습 (${due})</a></div>
+        <div class="search-box"><input class="input" id="q" placeholder="🔍 내 단어장에서 검색" autocomplete="off" /></div>
+        <div class="word-list" id="wl"></div>`
+        : `<div class="card center muted">아직 저장한 단어가 없어요.<br/>읽기 자료나 분야별 어휘에서 ☆를 누르거나, 문제에서 틀리면 여기에 모여요.</div>`}`;
+    if (!list.length) return;
+    const draw = (q) => { const f = list.filter((v) => matchWord(v, q)); $("#wl").innerHTML = f.map((v) => wordRow(v, true)).join(""); bindWordRows($("#wl"), f); };
+    draw("");
+    $("#q").oninput = (e) => draw(e.target.value);
   }
 
-  // 간격 반복 (박스 0~5: 다음 복습까지 0,1,3,7,16,35일)
-  const GAPS = [0, 1, 3, 7, 16, 35];
-  function reviewView(tabs) {
-    const arg = location.hash.split("/")[3];
-    let pool;
-    if (arg && catById(arg)) {
-      const c = catById(arg);
-      pool = c.vocab.map(([word, pos, ko, example]) => ({ word, pos, ko, example })).concat(S.extraVocab[arg] || []);
-      pool = shuffle(pool).slice(0, 15);
-    } else {
-      pool = Object.values(S.saved).filter((w) => (w.due || 0) <= Date.now());
-      pool = shuffle(pool).slice(0, 20);
+  /* ---------- 단어 문제 ---------- */
+  const QMODES = [
+    ["mix", "🎲 섞어서", "아래 네 가지를 골고루"],
+    ["ko", "영 → 한", "단어를 보고 뜻 고르기"],
+    ["en", "한 → 영", "뜻을 보고 단어 고르기"],
+    ["blank", "빈칸 채우기", "예문 빈칸에 맞는 단어 고르기"],
+    ["spell", "철자 쓰기", "뜻·예문 보고 단어 직접 쓰기"],
+  ];
+  function quizHome() {
+    const savedN = Object.keys(S.saved).length;
+    view.innerHTML = `
+      <div class="page-head"><h1>단어 문제</h1><p>분야를 고르면 4가지 유형으로 문제를 내요. 틀린 단어는 내 단어장에 자동 저장돼요.</p></div>
+      ${vocabTabs("quiz")}
+      ${savedN ? `<a class="vc" href="#/vocab/quiz/saved" style="margin-bottom:10px"><span>⭐</span><span class="vc-t"><b>내 단어장</b><span class="small muted">${savedN}개</span></span><span class="ic-arrow">›</span></a>` : ""}
+      <a class="vc" href="#/vocab/quiz/all" style="margin-bottom:10px"><span>🌐</span><span class="vc-t"><b>전체 분야 섞어서</b><span class="small muted">모든 분야에서 무작위</span></span><span class="ic-arrow">›</span></a>
+      <div class="vocab-cats">${CATS.map((c) => `<a href="#/vocab/quiz/${c.id}" class="vc"><span>${c.icon}</span><span class="vc-t"><b>${esc(c.en)}</b><span class="small muted">${esc(c.ko)} · ${vocabCount(c)}개</span></span><span class="ic-arrow">›</span></a>`).join("")}</div>`;
+  }
+
+  async function quizPool(scope, sub) {
+    if (scope === "saved") return { pool: Object.values(S.saved).map((w) => Object.assign({}, w)), dist: null, title: "내 단어장" };
+    if (scope === "all") {
+      const all = await Promise.all(CATS.map((c) => loadVocab(c.id)));
+      const list = all.flatMap((d) => d.list);
+      return { pool: list, dist: list, title: "전체 분야" };
     }
+    const c = catById(scope);
+    const { subs, list } = await loadVocab(scope);
+    const pool = sub != null ? list.filter((v) => v.sub === sub) : list;
+    return { pool, dist: list, title: `${c.icon} ${c.ko}${sub != null && subs[sub] ? " · " + subs[sub].ko : ""}` };
+  }
+
+  async function quizSetup(scope) {
+    const subArg = location.hash.split("/")[4];
+    const sub = subArg != null && subArg !== "" ? +subArg : null;
+    view.innerHTML = loading("문제를 준비하는 중…");
+    const { pool, dist, title } = await quizPool(scope, sub);
+    if (!pool.length) { view.innerHTML = `${back("#/vocab/quiz", "단어 문제")}<div class="card center muted">문제로 낼 단어가 없어요</div>`; return; }
+    const mode = sessionStorage.getItem("mongle-qmode") || "mix";
+    const n = +(sessionStorage.getItem("mongle-qn") || 10);
+    const newN = pool.filter((v) => !S.vstats[v.word.toLowerCase()]).length;
+    const wrongN = pool.filter((v) => { const [ok, ng] = vstat(v.word); return ng > 0 && ng >= ok; }).length;
+    view.innerHTML = `
+      ${back(scope === "saved" ? "#/vocab/saved" : scope === "all" ? "#/vocab/quiz" : "#/vocab/cat/" + scope + (sub != null ? "/" + sub : ""), "뒤로")}
+      <div class="page-head"><h1>단어 문제</h1><p>${title} · ${pool.length}개 · 처음 보는 단어 ${newN}개${wrongN ? ` · 약한 단어 ${wrongN}개` : ""}</p></div>
+      <div class="card stack">
+        <b>문제 유형</b>
+        <div class="level-list" id="modes">${QMODES.map(([k, l, d]) => `<button data-m="${k}" class="${k === mode ? "on" : ""}"><span><b>${l}</b><span class="small muted">${d}</span></span></button>`).join("")}</div>
+        <b>문제 수</b>
+        <div class="pill-group" id="ns">${[10, 20, 30].map((x) => `<button data-n="${x}" class="${x === n ? "on" : ""}">${x}문제</button>`).join("")}</div>
+        ${wrongN ? `<label class="row" style="font-weight:700;cursor:pointer"><input type="checkbox" id="weak" style="width:20px;height:20px;accent-color:var(--ink)" /> 약한 단어만 (${wrongN}개)</label>` : ""}
+        <button class="btn btn-block" id="start">시작하기</button>
+      </div>`;
+    let m = mode, cnt = n;
+    $$("#modes button").forEach((b) => (b.onclick = () => { m = b.dataset.m; sessionStorage.setItem("mongle-qmode", m); $$("#modes button").forEach((x) => x.classList.toggle("on", x === b)); }));
+    $$("#ns button").forEach((b) => (b.onclick = () => { cnt = +b.dataset.n; sessionStorage.setItem("mongle-qn", cnt); $$("#ns button").forEach((x) => x.classList.toggle("on", x === b)); }));
+    $("#start").onclick = () => {
+      let p = pool;
+      if ($("#weak") && $("#weak").checked) p = pool.filter((v) => { const [ok, ng] = vstat(v.word); return ng > 0 && ng >= ok; });
+      runQuiz(pickWeighted(p, cnt), dist || pool, m, () => quizSetup(scope));
+    };
+  }
+
+  // 처음 보는 단어·틀린 단어를 더 자주, 익힌 단어는 가끔
+  function pickWeighted(pool, n) {
+    const w = pool.map((v) => { const [ok, ng] = vstat(v.word); return { v, r: Math.random() * (ok + ng === 0 ? 3 : 1 + ng * 2 - Math.min(ok, 3) * 0.3) }; });
+    return w.sort((a, b) => b.r - a.r).slice(0, n).map((x) => x.v);
+  }
+
+  function blankOf(example, word) {
+    if (!example) return null;
+    const parts = word.split(/\s+/).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const stem = (p) => (p.length > 4 ? p.replace(/(e|y)$/i, "") : p);
+    const re = new RegExp("\\b" + parts.map((p, i) => (i === parts.length - 1 ? stem(p) + "[a-z]*" : p)).join("[\\s-]+") + "\\b", "i");
+    const m = example.match(re);
+    if (!m) return null;
+    return { text: example.replace(re, "_____"), answer: m[0] };
+  }
+
+  function runQuiz(items, dist, mode, onAgain) {
+    const modes = ["ko", "en", "blank", "spell"];
+    const qs = items.map((v, i) => {
+      let m = mode === "mix" ? modes[i % 4] : mode;
+      const bl = blankOf(v.example, v.word);
+      if ((m === "blank" || m === "spell") && !bl && m === "blank") m = "ko";
+      return { v, m, bl };
+    });
+    shuffleInPlace(qs);
+    let i = 0, score = 0;
+    const wrong = [];
+    function distractors(v, key) {
+      const samePos = dist.filter((x) => x.word !== v.word && x[key] !== v[key] && (x.pos || "") === (v.pos || ""));
+      const any = dist.filter((x) => x.word !== v.word && x[key] !== v[key]);
+      const pick = shuffle(samePos.length >= 3 ? samePos : any).slice(0, 3);
+      return shuffle([v, ...pick]);
+    }
+    function record(v, ok) {
+      const k = v.word.toLowerCase();
+      const s = S.vstats[k] || [0, 0];
+      s[ok ? 0 : 1]++;
+      S.vstats[k] = s;
+      if (!ok) { saveWord(v); const sv = S.saved[k]; sv.box = 0; sv.due = 0; }
+      else if (S.saved[k]) { const sv = S.saved[k]; sv.box = Math.min(5, (sv.box || 0) + 1); sv.due = Date.now() + GAPS[sv.box] * 864e5 - 3600e3; }
+      save();
+    }
+    function show() {
+      if (i >= qs.length) return finish();
+      const { v, m, bl } = qs[i];
+      const head = `<div class="q-top"><span class="small muted">${i + 1} / ${qs.length}</span><span class="small muted">맞힘 ${score}</span></div><div class="prog"><i style="width:${(i / qs.length) * 100}%"></i></div>`;
+      let prompt = "", body = "";
+      if (m === "ko") {
+        prompt = `<div class="q-label">이 단어의 뜻은?</div><div class="q-word">${esc(v.word)} <span class="bb-pos">${esc(v.pos || "")}</span></div><div class="row" style="justify-content:center">${sayBtn(v.word, "sm")}</div>`;
+        body = `<div class="choices">${distractors(v, "ko").map((x) => `<button data-w="${esc(x.word)}">${esc(x.ko)}</button>`).join("")}</div>`;
+      } else if (m === "en") {
+        prompt = `<div class="q-label">이 뜻의 영어 단어는?</div><div class="q-word ko">${esc(v.ko)}</div>${v.pos ? `<div class="center small muted">${esc(v.pos)}</div>` : ""}`;
+        body = `<div class="choices en">${distractors(v, "word").map((x) => `<button data-w="${esc(x.word)}">${esc(x.word)}</button>`).join("")}</div>`;
+      } else if (m === "blank") {
+        prompt = `<div class="q-label">빈칸에 알맞은 단어는?</div><div class="q-sent">${esc(bl.text)}</div>${v.example_ko ? `<div class="center small muted" style="margin-top:6px">${esc(v.example_ko)}</div>` : ""}`;
+        body = `<div class="choices en">${distractors(v, "word").map((x) => `<button data-w="${esc(x.word)}">${esc(x.word)}</button>`).join("")}</div>`;
+      } else {
+        const hint = v.word.replace(/[A-Za-z]/g, (ch, idx) => (idx === 0 ? ch : "_")).split("").join(" ");
+        prompt = `<div class="q-label">뜻에 맞는 단어를 써 보세요</div><div class="q-word ko">${esc(v.ko)}</div>${bl ? `<div class="q-sent small">${esc(bl.text)}</div>` : ""}<div class="center q-hint">${esc(hint)} <span class="small muted">(${v.word.length}글자)</span></div>`;
+        body = `<div class="answer-box spell"><input id="sp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="영어로 입력" /><button class="send-btn" id="spGo">${ICON.send}</button></div><button class="link-btn" id="giveup" style="margin-top:10px">모르겠어요</button>`;
+      }
+      view.innerHTML = `${head}<div class="quiz-card">${prompt}</div>${body}<div id="fb"></div>`;
+      const answer = (ok, picked) => {
+        if (ok) score++; else wrong.push(v);
+        record(v, ok);
+        $$(".choices button").forEach((b) => { b.disabled = true; if (b.dataset.w === v.word) b.classList.add("right"); else if (b.dataset.w === picked) b.classList.add("wrong"); });
+        if ($("#sp")) { $("#sp").disabled = true; $("#spGo").disabled = true; $("#giveup").remove(); }
+        $("#fb").innerHTML = `<div class="q-fb ${ok ? "ok" : "ng"}">
+          <div class="q-fb-t">${ok ? "정답이에요! 👏" : "아쉬워요 — 내 단어장에 담아 둘게요"}</div>
+          <div class="row" style="gap:8px"><b class="q-ans">${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span>${sayBtn(v.word, "sm")}</div>
+          <div style="font-weight:700">${esc(v.ko)}</div>
+          ${v.example ? `<div class="wr-ex">${esc(v.example)}</div>` : ""}${v.example_ko ? `<div class="wr-exko">${esc(v.example_ko)}</div>` : ""}
+          <button class="btn btn-block" id="nx" style="margin-top:12px">${i + 1 < qs.length ? "다음 문제" : "결과 보기"}</button></div>`;
+        $("#nx").onclick = () => { i++; show(); };
+        $("#nx").focus();
+      };
+      $$(".choices button").forEach((b) => (b.onclick = () => answer(b.dataset.w === v.word, b.dataset.w)));
+      if (m === "spell") {
+        const cleanA = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
+        const go = () => { const t = $("#sp").value.trim(); if (!t) return; answer(cleanA(t) === cleanA(v.word) || (bl && cleanA(t) === cleanA(bl.answer)), null); };
+        $("#spGo").onclick = go;
+        $("#sp").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if ($("#nx")) $("#nx").click(); else go(); } };
+        $("#giveup").onclick = () => answer(false, null);
+        $("#sp").focus();
+      }
+    }
+    function finish() {
+      studied();
+      const pct = Math.round((score / qs.length) * 100);
+      view.innerHTML = `
+        <div class="page-head"><h1>결과</h1></div>
+        <div class="card center"><div style="font-size:44px">${pct >= 90 ? "🏆" : pct >= 70 ? "✨" : pct >= 50 ? "💪" : "📚"}</div>
+          <div class="score-big">${score} / ${qs.length}</div><div class="muted small">${pct}% 정답</div>
+          <div class="grid-2" style="margin-top:16px">${wrong.length ? `<button class="btn" id="retry">틀린 ${wrong.length}개 다시</button>` : `<a class="btn" href="#/vocab/quiz">다른 분야</a>`}<button class="btn btn-ghost" id="again">새 문제</button></div>
+        </div>
+        ${wrong.length ? `<div class="section-title">틀린 단어 <small>내 단어장에 저장됨</small></div><div class="word-list">${wrong.map((v) => wordRow(v)).join("")}</div>` : ""}`;
+      if (wrong.length) { bindWordRows(view, wrong); $("#retry").onclick = () => runQuiz(shuffle(wrong), dist, mode, onAgain); }
+      $("#again").onclick = onAgain;
+    }
+    show();
+  }
+  function shuffleInPlace(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+  // 간격 반복 카드 (박스 0~5: 다음 복습까지 0,1,3,7,16,35일)
+  const GAPS = [0, 1, 3, 7, 16, 35];
+  async function reviewView(arg) {
+    let pool;
+    if (arg && catById(arg)) pool = shuffle((await loadVocab(arg)).list).slice(0, 15);
+    else pool = shuffle(Object.values(S.saved).filter((w) => (w.due || 0) <= Date.now())).slice(0, 20);
+    const tabs = vocabTabs("review");
     if (!pool.length) {
-      view.innerHTML = `<div class="page-head"><h1>복습</h1><p>간격 반복으로 오래 기억해요</p></div>${tabs}
-        <div class="card center"><div style="font-size:40px">🎉</div><b>오늘 복습할 단어가 없어요</b><p class="small muted" style="margin-top:6px">읽기 자료에서 단어를 저장하거나, 분야별 어휘에서 카드 복습을 해 보세요.</p></div>`;
+      view.innerHTML = `<div class="page-head"><h1>카드 복습</h1><p>간격 반복으로 오래 기억해요</p></div>${tabs}
+        <div class="card center"><div style="font-size:40px">🎉</div><b>오늘 복습할 단어가 없어요</b><p class="small muted" style="margin-top:6px">단어를 저장하거나 문제를 풀면 복습할 단어가 생겨요.</p></div>`;
       return;
     }
     let i = 0, known = 0;
@@ -1033,11 +1293,11 @@
         return;
       }
       const w = pool[i];
-      view.innerHTML = `<div class="page-head"><h1>복습</h1><p>${i + 1} / ${pool.length}</p></div>${tabs}
+      view.innerHTML = `<div class="page-head"><h1>카드 복습</h1><p>${i + 1} / ${pool.length}</p></div>${tabs}
         <div class="flash" id="fc">
           <div class="fl-word">${esc(w.word)}</div><div class="fl-pos">${esc(w.pos || "")}</div>
           <div class="row" style="justify-content:center">${sayBtn(w.word)}</div>
-          <div class="fl-back hidden"><div class="fl-ko">${esc(w.ko)}</div>${w.def ? `<div class="small muted">${esc(w.def)}</div>` : ""}${w.example ? `<div class="fl-ex">${esc(w.example)}</div>` : ""}</div>
+          <div class="fl-back hidden"><div class="fl-ko">${esc(w.ko)}</div>${w.def ? `<div class="small muted">${esc(w.def)}</div>` : ""}${w.example ? `<div class="fl-ex">${esc(w.example)}</div>` : ""}${w.example_ko ? `<div class="small muted">${esc(w.example_ko)}</div>` : ""}</div>
           <button class="btn btn-ghost btn-block" id="flip" style="margin-top:16px">뜻 보기</button>
           <div class="grid-2 hidden" id="judge" style="margin-top:16px"><button class="btn btn-ghost" id="no">😵 몰랐어요</button><button class="btn" id="yes">😎 알았어요</button></div>
         </div>`;
