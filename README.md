@@ -1,4 +1,4 @@
-# Depth · 심화 영어
+# Mongle · 심화 영어
 
 일상 회화는 되는데, 전문 분야와 학술 주제로도 깊이 있게 이야기하고 싶을 때 쓰는 영어 공부 웹앱이에요. Mallang(deutsch-app)과 같은 구조로 만들었어요: 바닐라 JS, GitHub Pages, PWA, 무료 Gemini(Firebase AI Logic).
 

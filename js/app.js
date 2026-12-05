@@ -1,4 +1,4 @@
-/* Depth — 심화 영어 (main app) */
+/* Mongle — 심화 영어 (main app) */
 (function () {
   "use strict";
 
@@ -1184,7 +1184,7 @@
         <button class="btn btn-ghost btn-sm" id="clearCache">단어·문장 분석 캐시 비우기</button>
         <button class="btn btn-ghost btn-sm" id="resetAll" style="color:var(--berry)">모든 기록 지우기</button>
       </div>
-      <p class="center small muted" style="margin-top:20px">Depth · 기록은 이 브라우저에만 저장돼요. 폰과 PC를 옮길 땐 백업 파일을 써요.</p>`;
+      <p class="center small muted" style="margin-top:20px">Mongle · 기록은 이 브라우저에만 저장돼요. 폰과 PC를 옮길 땐 백업 파일을 써요.</p>`;
     $$("#acc button").forEach((b) => (b.onclick = () => { st.accent = b.dataset.a; st.voice = ""; Speech.setAccent(st.accent); Speech.setVoice(""); save(); route(); }));
     $("#rate").oninput = (e) => { st.rate = +e.target.value; $("#rv").textContent = st.rate.toFixed(2) + "x"; Speech.setRate(st.rate); save(); };
     const fill = () => {
@@ -1200,7 +1200,7 @@
     $("#exp").onclick = () => {
       const blob = new Blob([JSON.stringify(S)], { type: "application/json" });
       const u = URL.createObjectURL(blob);
-      const l = document.createElement("a"); l.href = u; l.download = `depth-backup-${dayStr()}.json`; l.click();
+      const l = document.createElement("a"); l.href = u; l.download = `mongle-backup-${dayStr()}.json`; l.click();
       setTimeout(() => URL.revokeObjectURL(u), 1000);
     };
     $("#imp").onchange = async (e) => {

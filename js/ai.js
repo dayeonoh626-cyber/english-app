@@ -1,4 +1,4 @@
-/* Depth — AI 연결 (Firebase AI Logic + Gemini, 무료)
+/* Mongle — AI 연결 (Firebase AI Logic + Gemini, 무료)
    모든 기능은 ask({ system, prompt|contents, schema }) 한 곳을 거쳐요.
    schema는 간단한 표기:  "string" | "boolean" | "integer" | [항목] | { 키: 표기 }  */
 window.AI = (function () {
