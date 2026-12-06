@@ -37,6 +37,10 @@
     chat: null,
     discuss: {},
     hiddenSeeds: [],     // 지운 샘플 글
+    tomb: {},            // 지운 항목 표시 (다른 기기에서도 지워지게)
+    resetAt: 0,          // '모든 기록 지우기' 시각
+    _mod: 0,             // 마지막으로 기록이 바뀐 시각
+    _sync: 0,            // 마지막으로 맞춘 서버 버전
     settings: { rate: 0.95, voice: "", accent: "en-US", autoSpeak: false, chatLevel: "deep", showKo: false, showKw: true },
   };
   let S;
@@ -46,6 +50,11 @@
   (window.SEED_ARTICLES || []).forEach((a) => { if (!S.articles[a.id] && !S.hiddenSeeds.includes(a.id)) S.articles[a.id] = Object.assign({ created: 0, source: "seed" }, a); });
 
   function save() {
+    S._mod = Date.now();
+    writeLocal();
+    scheduleSync();
+  }
+  function writeLocal() {
     try { localStorage.setItem(STORE, JSON.stringify(S)); }
     catch (e) {
       // 저장 공간이 꽉 차면 오래된 캐시부터 지워요
@@ -54,6 +63,8 @@
       catch (e2) { toast("저장 공간이 부족해요. 설정에서 백업 후 오래된 자료를 지워 주세요."); }
     }
   }
+  function forget(kind, id) { S.tomb[kind + ":" + id] = Date.now(); }
+  function unsave(k) { delete S.saved[k]; forget("saved", k); }
   function studied() {
     const t = dayStr();
     if (S.streak.last !== t) {
@@ -223,6 +234,7 @@
         <div class="stat"><b>${S.writings.length}</b><span>첨삭</span></div>
       </div>
       ${recent.length ? `<div class="section-title">최근 읽기 자료</div><div class="art-list">${recent.map(articleCard).join("")}</div>` : ""}
+      ${window.Sync && !Sync.user() ? `<a class="import-card sync-nudge" href="#/settings"><span class="ic-ico">☁️</span><span><b>이메일로 로그인하고 기기 간 동기화</b><span class="small muted">폰과 PC에서 같은 기록으로 이어서 공부해요</span></span><span class="ic-arrow">›</span></a>` : ""}
       <a class="import-card" href="#/import"><span class="ic-ico">📋</span><span><b>내가 찾은 글로 공부하기</b><span class="small muted">뉴스·논문 텍스트를 붙여 넣으면 같은 방식으로 분석해요</span></span><span class="ic-arrow">›</span></a>
       <div class="section-title">분야 <small>${CATS.length}개</small></div>
       <div class="cat-grid">
@@ -426,6 +438,7 @@
     $("#delArt").onclick = () => {
       if (!confirm("이 읽기 자료와 분석 기록을 지울까요?")) return;
       delete S.articles[id]; delete S.analysis[id]; delete S.read[id]; delete S.discuss[id];
+      forget("art", id);
       if (a.source === "seed") S.hiddenSeeds.push(id); // 샘플은 다시 생기지 않게
       save();
       location.hash = c ? "#/cat/" + c.id : "#/";
@@ -535,7 +548,7 @@
         </div>`;
       $("#bbSave", bubble).onclick = () => {
         const k = w.toLowerCase();
-        if (S.saved[k]) { delete S.saved[k]; $("#bbSave", bubble).textContent = "☆ 단어장"; }
+        if (S.saved[k]) { unsave(k); $("#bbSave", bubble).textContent = "☆ 단어장"; }
         else { S.saved[k] = { word: w, pos: d.pos || "", ko: d.ko || "", def: d.def || "", example: sent.en, cat: a.cat, src: a.id, date: Date.now(), box: 0, due: 0 }; $("#bbSave", bubble).textContent = "★ 저장됨"; toast("단어장에 저장했어요"); }
         save();
       };
@@ -661,7 +674,7 @@
         const saveV = (v) => { const k = String(v.word).toLowerCase(); if (!S.saved[k]) S.saved[k] = { word: v.word, pos: v.pos, ko: v.ko, def: v.def, example: v.example, cat: a.cat, src: a.id, date: Date.now(), box: 0, due: 0 }; };
         $$(".kv-save", pb).forEach((b) => (b.onclick = () => {
           const v = an.vocab.find((x) => String(x.word).toLowerCase() === b.dataset.k);
-          if (S.saved[b.dataset.k]) { delete S.saved[b.dataset.k]; b.textContent = "☆"; } else { saveV(v); b.textContent = "★"; }
+          if (S.saved[b.dataset.k]) { unsave(b.dataset.k); b.textContent = "☆"; } else { saveV(v); b.textContent = "★"; }
           save();
         }));
         $("#saveAll", pb).onclick = () => { an.vocab.forEach(saveV); save(); $$(".kv-save", pb).forEach((b) => (b.textContent = "★")); toast(`${an.vocab.length}개 저장했어요`); };
@@ -1086,7 +1099,7 @@
       $(".wr-ko", row).onclick = () => row.classList.toggle("peek");
       $(".star", row).onclick = (e) => {
         const k = row.dataset.k, v = list.find((x) => x.word.toLowerCase() === k);
-        if (S.saved[k]) { delete S.saved[k]; e.currentTarget.textContent = "☆"; e.currentTarget.classList.remove("on"); }
+        if (S.saved[k]) { unsave(k); e.currentTarget.textContent = "☆"; e.currentTarget.classList.remove("on"); }
         else { saveWord(v); e.currentTarget.textContent = "★"; e.currentTarget.classList.add("on"); }
         save();
       };
@@ -1400,7 +1413,7 @@
       <div id="r">${reviewHtml(w.result, w.kind)}</div>
       <button class="link-btn danger" id="del" style="margin-top:14px">이 기록 삭제</button>`;
     bindNoteBtns($("#r"), "첨삭");
-    $("#del").onclick = () => { if (confirm("삭제할까요?")) { S.writings.splice(+i, 1); save(); location.hash = "#/write"; } };
+    $("#del").onclick = () => { if (confirm("삭제할까요?")) { forget("wr", w.date); S.writings.splice(+i, 1); save(); location.hash = "#/write"; } };
   }
   function phrasesView() {
     view.innerHTML = `${back("#/write", "Writing")}
@@ -1415,7 +1428,7 @@
       <div class="page-head"><h1>💎 내 표현 노트</h1><p>대화·첨삭·문장 분석에서 모은 표현 ${S.notes.length}개</p></div>
       ${S.notes.length ? `<div class="notes">${S.notes.map((n, i) => `<div class="note"><div class="ph-top"><b>${esc(n.phrase)}</b><span class="row" style="gap:4px">${sayBtn(n.phrase, "sm")}<button class="mini-btn" data-del="${i}">삭제</button></span></div>${n.why ? `<div class="small muted">${esc(n.why)}</div>` : ""}<div class="small" style="color:var(--muted);margin-top:4px">${esc(n.src)} · ${new Date(n.date).toLocaleDateString()}</div></div>`).join("")}</div>`
         : `<div class="card center small muted">AI 채팅의 🚀 '더 좋은 표현'이나 첨삭 결과에서 <b>+ 노트</b>를 누르면 여기에 모여요.</div>`}`;
-    $$("[data-del]").forEach((b) => (b.onclick = () => { S.notes.splice(+b.dataset.del, 1); save(); route(); }));
+    $$("[data-del]").forEach((b) => (b.onclick = () => { forget("note", S.notes[+b.dataset.del].phrase); S.notes.splice(+b.dataset.del, 1); save(); route(); }));
   }
 
   /* ================= SETTINGS ================= */
@@ -1423,6 +1436,8 @@
     const st = S.settings;
     view.innerHTML = `
       <div class="page-head"><h1>설정</h1></div>
+      <div class="section-title">☁️ 계정 · 기기 동기화</div>
+      ${accountHtml()}
       <div class="section-title">🔊 소리</div>
       <div class="card stack">
         <div class="field"><label>발음</label><div class="pill-group" id="acc">${[["en-US", "🇺🇸 미국"], ["en-GB", "🇬🇧 영국"], ["en-AU", "🇦🇺 호주"]].map(([k, l]) => `<button data-a="${k}" class="${k === st.accent ? "on" : ""}">${l}</button>`).join("")}</div></div>
@@ -1445,6 +1460,7 @@
         <button class="btn btn-ghost btn-sm" id="resetAll" style="color:var(--berry)">모든 기록 지우기</button>
       </div>
       <p class="center small muted" style="margin-top:20px">Mongle · 기록은 이 브라우저에만 저장돼요. 폰과 PC를 옮길 땐 백업 파일을 써요.</p>`;
+    bindAccount();
     $$("#acc button").forEach((b) => (b.onclick = () => { st.accent = b.dataset.a; st.voice = ""; Speech.setAccent(st.accent); Speech.setVoice(""); save(); route(); }));
     $("#rate").oninput = (e) => { st.rate = +e.target.value; $("#rv").textContent = st.rate.toFixed(2) + "x"; Speech.setRate(st.rate); save(); };
     const fill = () => {
@@ -1469,16 +1485,165 @@
         const d = JSON.parse(await f.text());
         if (!d.articles) throw new Error();
         if (!confirm("지금 기록을 백업 파일 내용으로 바꿀까요?")) return;
-        S = Object.assign(structuredClone(DEFAULTS), d); S.settings = Object.assign(structuredClone(DEFAULTS.settings), d.settings); save(); toast("불러왔어요"); route();
+        const keepSync = { _sync: S._sync, resetAt: S.resetAt };
+        S = Object.assign(structuredClone(DEFAULTS), d, keepSync); S.settings = Object.assign(structuredClone(DEFAULTS.settings), d.settings); save(); toast("불러왔어요"); route();
       } catch (err) { toast("백업 파일을 읽지 못했어요"); }
     };
     $("#clearCache").onclick = () => { S.lookups = {}; S.sents = {}; save(); toast("캐시를 비웠어요"); route(); };
     $("#resetAll").onclick = () => {
-      if (!confirm("읽기 자료·단어장·노트·첨삭·대화 기록을 모두 지울까요?")) return;
-      const keep = S.settings; S = Object.assign(structuredClone(DEFAULTS), { settings: keep });
+      if (!confirm(Sync.verified() ? "읽기 자료·단어장·노트·첨삭·대화 기록을 로그인한 모든 기기에서 지울까요?" : "읽기 자료·단어장·노트·첨삭·대화 기록을 모두 지울까요?")) return;
+      const keep = S.settings; S = Object.assign(structuredClone(DEFAULTS), { settings: keep, resetAt: Date.now(), _sync: S._sync });
       (window.SEED_ARTICLES || []).forEach((a) => (S.articles[a.id] = Object.assign({ created: 0, source: "seed" }, a)));
       save(); updateStreak(); toast("모두 지웠어요"); route();
     };
+  }
+
+  /* ================= 동기화 (다른 기기와 기록 맞추기) ================= */
+  const DEVICE = localStorage.getItem("mongle-device") || (() => { const d = uid(); localStorage.setItem("mongle-device", d); return d; })();
+  const SYNC_KEYS = ["articles", "analysis", "read", "saved", "notes", "writings", "extraVocab", "chat", "discuss", "vstats", "streak", "hiddenSeeds", "tomb", "resetAt"];
+  const syncState = () => { const o = {}; SYNC_KEYS.forEach((k) => (o[k] = S[k])); return JSON.parse(JSON.stringify(o)); };
+  let syncT = null, syncChain = Promise.resolve(), syncInfo = { status: "off", at: 0, msg: "" };
+
+  function setSync(status, msg = "") {
+    syncInfo = { status, at: status === "ok" ? Date.now() : syncInfo.at, msg };
+    const c = $("#syncChip");
+    if (c) {
+      const L = { off: "☁︎ 로그인", wait: "☁︎ 인증 필요", busy: "☁︎ 동기화 중", ok: "☁︎ 동기화됨", err: "☁︎ 오류" };
+      c.textContent = L[status] || L.off;
+      c.className = "chip chip-sync s-" + status;
+      c.title = msg || (status === "ok" ? "다른 기기와 기록이 맞춰져 있어요" : "");
+    }
+    const st = $("#syncStatus");
+    if (st) st.innerHTML = syncStatusHtml();
+  }
+  function syncStatusHtml() {
+    if (syncInfo.status === "busy") return "동기화 중…";
+    if (syncInfo.status === "err") return `<span style="color:var(--berry)">⚠️ ${esc(syncInfo.msg)}</span>`;
+    return syncInfo.at ? `마지막 동기화: ${new Date(syncInfo.at).toLocaleString()}` : "";
+  }
+  function scheduleSync() {
+    if (!window.Sync || !Sync.verified()) return;
+    clearTimeout(syncT);
+    syncT = setTimeout(() => syncNow(), 2500);
+  }
+  // 동기화 작업은 한 번에 하나씩 차례로
+  function syncNow(remote) {
+    syncChain = syncChain.then(() => reconcile(remote)).catch((e) => { console.warn("[sync]", e); setSync("err", e.message || "동기화 오류"); });
+    return syncChain;
+  }
+  function applyState(st) {
+    SYNC_KEYS.forEach((k) => { if (st[k] !== undefined) S[k] = st[k]; });
+    (window.SEED_ARTICLES || []).forEach((a) => { if (!S.articles[a.id] && !S.hiddenSeeds.includes(a.id)) S.articles[a.id] = Object.assign({ created: 0, source: "seed" }, a); });
+  }
+  async function reconcile(remote) {
+    if (!Sync.verified()) return;
+    setSync("busy");
+    const r = remote === undefined ? await Sync.pull() : remote;
+    const localChanged = S._mod > S._sync;
+    let changedHere = false;
+    if (!r) {
+      // 서버에 아직 기록이 없음 → 이 기기 기록을 올려요
+      const ts = Date.now();
+      await Sync.push(syncState(), ts, DEVICE);
+      S._sync = S._mod = ts;
+    } else if ((r.state.resetAt || 0) > (S.resetAt || 0)) {
+      // 다른 기기에서 '모든 기록 지우기'를 했어요
+      const keep = S.settings;
+      S = Object.assign(structuredClone(DEFAULTS), { settings: keep });
+      applyState(r.state);
+      S._sync = S._mod = r.ts; changedHere = true;
+    } else if (r.ts === S._sync) {
+      if (localChanged) { const ts = Date.now(); await Sync.push(syncState(), ts, DEVICE); S._sync = S._mod = ts; }
+    } else if (!localChanged) {
+      // 다른 기기에서만 바뀜 → 그대로 받아요
+      applyState(r.state);
+      S._sync = S._mod = r.ts; changedHere = true;
+    } else {
+      // 양쪽 다 바뀜 → 합쳐서 다시 올려요
+      const local = syncState();
+      const remoteNewer = r.ts > S._mod;
+      const merged = Sync.merge(remoteNewer ? r.state : local, remoteNewer ? local : r.state);
+      applyState(merged);
+      const ts = Date.now();
+      await Sync.push(syncState(), ts, DEVICE);
+      S._sync = S._mod = ts; changedHere = true;
+    }
+    writeLocal();
+    setSync("ok");
+    if (changedHere) afterRemoteChange();
+  }
+  function afterRemoteChange() {
+    updateStreak();
+    const page = document.body.dataset.page;
+    const typing = document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName);
+    if (!typing && ["home", "", "cat", "vocab", "write", "settings"].includes(page) && !/\/quiz\/|\/review/.test(location.hash)) route();
+    else toast("다른 기기의 기록을 가져왔어요");
+  }
+  function startSync() {
+    Sync.onChange((u) => {
+      if (u && u.emailVerified) {
+        localStorage.setItem("mongle-auth", "1");
+        Sync.watch((r) => { if (r && !(r.device === DEVICE && r.ts === S._sync)) syncNow(r); }, (e) => setSync("err", e.message));
+        syncNow();
+      } else {
+        Sync.stopWatch();
+        setSync(u ? "wait" : "off");
+        if (!u) localStorage.removeItem("mongle-auth");
+      }
+      if (document.body.dataset.page === "settings" && !(document.activeElement && document.activeElement.tagName === "INPUT")) route();
+    });
+    Sync.init().catch((e) => console.warn("[sync init]", e));
+    // 앱으로 돌아올 때 한 번 더 확인
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Sync.verified()) syncNow(); });
+  }
+
+  function accountHtml() {
+    const u = window.Sync && Sync.user();
+    if (!u) return `
+      <div class="card stack" id="acct">
+        <p class="small" style="color:var(--ink-2)">로그인하면 폰·PC 등 여러 기기에서 읽기 자료, 단어장, 노트, 첨삭, 대화 기록이 자동으로 맞춰져요.</p>
+        <input class="input" id="aEmail" type="email" autocomplete="email" placeholder="이메일" />
+        <input class="input" id="aPw" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)" />
+        <div class="grid-2"><button class="btn btn-sm" id="aIn">로그인</button><button class="btn btn-sm btn-ghost" id="aUp">회원가입</button></div>
+        <button class="link-btn" id="aReset" style="align-self:center">비밀번호를 잊었어요</button>
+        <div id="aMsg" class="small"></div>
+      </div>`;
+    if (!u.emailVerified) return `
+      <div class="card stack" id="acct">
+        <div class="verify-box"><div style="font-size:28px">📧</div><b>${esc(u.email)}</b>로 인증 메일을 보냈어요.
+          <div class="small" style="margin-top:6px">메일함(스팸함도)에서 <b>인증 링크</b>를 누른 뒤, 이 앱으로 돌아와 아래 버튼을 눌러 주세요. 인증을 마쳐야 동기화가 켜져요.</div></div>
+        <button class="btn btn-block" id="aCheck">✓ 인증 완료했어요</button>
+        <div class="grid-2"><button class="btn btn-sm btn-ghost" id="aResend">인증 메일 다시 보내기</button><button class="btn btn-sm btn-ghost" id="aOut">로그아웃</button></div>
+        <div id="aMsg" class="small"></div>
+      </div>`;
+    return `
+      <div class="card stack" id="acct">
+        <div class="row-between"><span>✅ <b>${esc(u.email)}</b></span><span class="chip chip-on">인증됨</span></div>
+        <div class="small muted" id="syncStatus">${syncStatusHtml()}</div>
+        <div class="grid-2"><button class="btn btn-sm" id="aSync">지금 동기화</button><button class="btn btn-sm btn-ghost" id="aOut">로그아웃</button></div>
+        <p class="small muted">로그아웃해도 이 기기의 기록은 그대로 남아요. 다른 기기에서 같은 이메일로 로그인하면 두 기기의 기록이 합쳐져요.</p>
+        <div id="aMsg" class="small"></div>
+      </div>`;
+  }
+  function bindAccount() {
+    const msg = (t, bad) => { const m = $("#aMsg"); if (m) m.innerHTML = `<span style="color:${bad ? "var(--berry)" : "var(--mint)"}">${esc(t)}</span>`; };
+    const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } catch (e) { msg(e.message, true); } finally { btn.disabled = false; } };
+    const creds = () => [$("#aEmail").value.trim(), $("#aPw").value];
+    if ($("#aIn")) $("#aIn").onclick = (e) => busy(e.currentTarget, async () => { const [m, p] = creds(); await Sync.signIn(m, p); toast("로그인했어요"); });
+    if ($("#aUp")) $("#aUp").onclick = (e) => busy(e.currentTarget, async () => {
+      const [m, p] = creds();
+      if (p.length < 6) throw new Error("비밀번호는 6자 이상이어야 해요.");
+      await Sync.signUp(m, p); toast("인증 메일을 보냈어요");
+    });
+    if ($("#aReset")) $("#aReset").onclick = (e) => busy(e.currentTarget, async () => { const [m] = creds(); if (!m) throw new Error("이메일을 먼저 입력해 주세요."); await Sync.resetPassword(m); msg("비밀번호 재설정 메일을 보냈어요."); });
+    if ($("#aCheck")) $("#aCheck").onclick = (e) => busy(e.currentTarget, async () => {
+      const u = await Sync.refresh();
+      if (u && u.emailVerified) toast("인증됐어요! 동기화를 시작해요");
+      else msg("아직 인증이 확인되지 않았어요. 메일의 링크를 눌렀는지 확인해 주세요.", true);
+    });
+    if ($("#aResend")) $("#aResend").onclick = (e) => busy(e.currentTarget, async () => { await Sync.resendVerification(); msg("인증 메일을 다시 보냈어요."); });
+    if ($("#aOut")) $("#aOut").onclick = (e) => busy(e.currentTarget, async () => { await Sync.signOut(); toast("로그아웃했어요"); });
+    if ($("#aSync")) $("#aSync").onclick = (e) => busy(e.currentTarget, async () => { await syncNow(); if (syncInfo.status === "ok") msg("동기화했어요."); });
   }
 
   /* ================= boot ================= */
@@ -1489,4 +1654,5 @@
   updateStreak();
   route();
   AI.warm();
+  if (window.Sync) startSync();
 })();

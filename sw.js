@@ -1,9 +1,9 @@
 /* 오프라인 지원 — 새 버전을 올릴 때 CACHE 숫자를 올려요 */
-const CACHE = "mongle-v3";
+const CACHE = "mongle-v4";
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "css/style.css", "css/depth.css",
   "js/config.js", "js/data/categories.js", "js/data/articles.js", "js/data/phrases.js",
-  "js/speech.js", "js/ai.js", "js/app.js",
+  "js/speech.js", "js/ai.js", "js/sync.js", "js/app.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
 ];
 const CDN = ["cdn.jsdelivr.net", "www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com"];

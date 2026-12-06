@@ -33,7 +33,7 @@ window.AI = (function () {
       } catch (e) { console.warn("[AppCheck]", e); }
     }
     const ai = aiMod.getAI(app, { backend: new aiMod.GoogleAIBackend() });
-    gem = { mod: aiMod, ai };
+    gem = { mod: aiMod, ai, app, base };
     return gem;
   }
   function warm() { if (isReady()) client().catch(() => { gem = null; }); }
@@ -389,6 +389,7 @@ JSON "words": each with "word", "pos" (n./v./adj./adv./phr.), "ko" (Korean meani
 
   return {
     isReady, warm, ask, geminiModel, setGeminiModel,
+    firebase: () => client().then((g) => ({ app: g.app, base: g.base })),
     userEntry: (text) => ({ role: "user", parts: [{ text }] }),
     modelEntry: (obj) => ({ role: "model", parts: [{ text: JSON.stringify(obj) }] }),
     chat, discuss, generateArticle, prepareText, analyzeArticle, lookupWord, analyzeSentence,
