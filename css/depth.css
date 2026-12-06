@@ -14,7 +14,7 @@
 .serif-s { font-family: var(--serif); font-size: 19px !important; color: var(--ink) !important; }
 .home-head p { max-width: 34em; }
 .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: center; }
+.stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: center; min-width: 0; box-shadow: none; }
 .stat b { display: block; font-size: 20px; font-weight: 800; }
 .stat span { font-size: 11.5px; color: var(--muted); font-weight: 600; }
 .import-card { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px dashed #CFCBC2; border-radius: 14px; padding: 14px 16px; margin-top: 16px; }
@@ -325,3 +325,27 @@
 .verify-box { text-align: center; background: var(--sky-soft); border-radius: 12px; padding: 14px; line-height: 1.6; }
 .sync-nudge { border-style: solid; border-color: var(--sky-soft); background: #fff; }
 @media (max-width: 380px) { .chip-streak { display: none; } }
+
+/* ---------- TOEFL Writing ---------- */
+.today-topic { background: var(--ink); color: #F6F4EF; border-radius: 18px; padding: 18px; margin-bottom: 6px; }
+.today-topic .sp-label { color: #F6F4EF; opacity: .7; }
+.tt-q { font-family: var(--serif); font-size: 20px; line-height: 1.4; margin: 8px 0 6px; }
+.tf-types { display: flex; flex-direction: column; gap: 8px; }
+.tf-type { display: flex; align-items: center; gap: 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; }
+.tf-type:hover { border-color: var(--ink); }
+.tf-type > span:nth-child(2) { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.tf-ico { font-size: 24px; width: 34px; text-align: center; }
+.tf-task { display: flex; flex-direction: column; gap: 10px; }
+.tf-prof, .tf-stu { border-radius: 12px; padding: 11px 12px; }
+.tf-prof { background: var(--bg-soft); }
+.tf-stu { border: 1px solid var(--line); margin-left: 14px; }
+.tf-who { font-weight: 750; font-size: 13.5px; margin-bottom: 4px; }
+.tf-post { font-family: var(--read); font-size: 16.5px; line-height: 1.6; color: var(--ink); }
+.tf-to { font-size: 14px; color: var(--ink-2); }
+.tf-bul { margin: 4px 0 4px 20px; font-size: 15px; line-height: 1.6; }
+.timer { font-weight: 750; font-variant-numeric: tabular-nums; }
+.timer.over { color: var(--berry); }
+.seg3 a { font-size: 13px; padding: 8px 4px; }
+.band { display: flex; align-items: baseline; justify-content: space-between; background: var(--ink); color: #F6F4EF; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.band b { font-family: var(--serif); font-size: 28px; }
+.band small { font-size: 15px; opacity: .7; }

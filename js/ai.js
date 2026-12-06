@@ -322,6 +322,7 @@ JSON:
 
   /* ---------- 4) 쓰기 첨삭 (요약 · 의견 · 문장 업그레이드 · 에세이) ---------- */
   const WRITE_SCHEMA = {
+    band: "string",
     scores: { content: "integer", organisation: "integer", vocabulary: "integer", grammar: "integer" },
     overall: "string",
     corrected: "string",
@@ -337,6 +338,9 @@ JSON:
     summary: `TASK: the learner wrote an English SUMMARY of the text below. Judge content: did the learner capture the thesis and the main supporting points accurately and concisely, in their own words, without personal opinion? "model" = your own model summary (80–120 words, academic register). "counterpoint" = "".`,
     opinion: `TASK: the learner wrote their OPINION on the author's argument in the text below. Judge content: clear position, reasons, engagement with the author's actual claims, examples. "model" = "" . "counterpoint": in English, 2–3 sentences raising the strongest objection to THE LEARNER'S position (to make them think), followed by the Korean translation in parentheses.`,
     upgrade: `TASK: the learner wants to UPGRADE this piece of writing to sophisticated, academic/professional English. "model" = an alternative version in a different style (e.g. more concise, or more persuasive) — start it with a label like "[Concise] ". "counterpoint" = "".`,
+    discussion: `TASK: TOEFL iBT "Writing for an Academic Discussion". The learner read a professor's question and two classmates' posts (below) and wrote a contribution to the online class discussion (target: 100+ words, 10 minutes). Score like an official TOEFL rater: does the response clearly state and support a position, contribute something new rather than repeating the classmates, engage with their ideas, and use varied, precise language? "band": the TOEFL Academic Discussion score on the 0–5 scale (whole or .5), e.g. "4". "model" = a model 5-point response (120–150 words). "counterpoint" = "".`,
+    email: `TASK: TOEFL iBT "Write an Email". The learner had to write an email for the situation below, covering all three required points (target ~100–150 words, 7 minutes). Score like an official TOEFL rater: are all three points addressed with enough detail, is the tone and register appropriate for the recipient (greeting, closing, politeness), is it well organised, and is the language accurate? "band": the TOEFL Email score on the 0–5 scale, e.g. "4". "model" = a model 5-point email. "counterpoint" = "".`,
+    independent: `TASK: a TOEFL-style independent essay (agree/disagree or preference question, target ~300 words, 30 minutes). Score like a TOEFL rater: clear thesis, well-developed reasons with specific examples, coherent organisation with transitions, and varied, accurate language. "band": the score on the 0–5 scale, e.g. "3.5". "model" = a model 5-point essay (280–330 words). "counterpoint" = "".`,
     essay: `TASK: the learner wrote a short ESSAY / argumentative paragraph answering the prompt below. Judge like an IELTS/academic writing examiner (task response, coherence and cohesion, lexical resource, grammatical range and accuracy). "model" = a model paragraph (120–180 words) answering the same prompt. "counterpoint" = "".`,
   };
   async function reviewWriting({ kind, text, article, prompt: taskPrompt }) {
@@ -351,6 +355,7 @@ ${text}
 """
 
 Return JSON:
+- "band": as described in TASK, or "" if TASK does not mention a band.
 - "scores": each 1–10 — content (task/accuracy of content), organisation (coherence, cohesion), vocabulary (range, precision, collocation, register), grammar (range and accuracy).
 - "overall": Korean, 2–3 sentences overall feedback.
 - "corrected": the learner's text with only the errors fixed (keep their wording otherwise).
@@ -363,6 +368,29 @@ Return JSON:
     const { data } = await ask({ system, prompt, schema: WRITE_SCHEMA, timeout: 60000, temperature: 0.3 });
     data.corrections = data.corrections || []; data.upgrade_notes = data.upgrade_notes || []; data.scores = data.scores || {};
     return data;
+  }
+
+  /* TOEFL 스타일 새 주제 */
+  const TOEFL_SCHEMA = {
+    discussion: { professor_name: "string", professor_post: "string", student1_name: "string", student1_post: "string", student2_name: "string", student2_post: "string", ko: "string" },
+    email: { to: "string", situation: "string", bullet1: "string", bullet2: "string", bullet3: "string", ko: "string" },
+    independent: { prompt: "string", ko: "string" },
+  };
+  const TOEFL_ASK = {
+    discussion: `Write a TOEFL iBT "Academic Discussion" writing task. The professor's post (70–110 words) introduces a debatable question; two students (with first names) each post 40–70 words taking DIFFERENT positions with a reason/example. "ko" = the question summarised in one Korean sentence.`,
+    email: `Write a TOEFL iBT "Write an Email" task: a realistic situation (2–3 sentences, to a specific recipient with name/role) and exactly three things the email must do (short imperative phrases). "ko" = one Korean sentence summarising the task.`,
+    independent: `Write a classic TOEFL independent writing prompt (agree/disagree with a statement, or choose between two preferences), ending with "Use specific reasons and examples to support your answer." "ko" = Korean summary of the statement/question.`,
+  };
+  async function toeflPrompt({ type, category, avoid = [] }) {
+    const { data } = await ask({
+      system: "You write official-style TOEFL iBT writing tasks. They are clear, realistic and debatable, written in natural academic English.",
+      prompt: `${TOEFL_ASK[type]}
+Topic area: ${category}. Make it specific and interesting for someone who works in or studies this field.${avoid.length ? " Avoid these topics: " + avoid.slice(-10).join(" | ") : ""}`,
+      schema: TOEFL_SCHEMA[type], timeout: 30000, temperature: 1,
+    });
+    if (type === "discussion") return { professor: { name: data.professor_name, post: data.professor_post }, students: [{ name: data.student1_name, post: data.student1_post }, { name: data.student2_name, post: data.student2_post }], ko: data.ko };
+    if (type === "email") return { to: data.to, situation: data.situation, bullets: [data.bullet1, data.bullet2, data.bullet3], ko: data.ko };
+    return { prompt: data.prompt, ko: data.ko };
   }
 
   async function essayPrompt({ category }) {
@@ -393,6 +421,6 @@ JSON "words": each with "word", "pos" (n./v./adj./adv./phr.), "ko" (Korean meani
     userEntry: (text) => ({ role: "user", parts: [{ text }] }),
     modelEntry: (obj) => ({ role: "model", parts: [{ text: JSON.stringify(obj) }] }),
     chat, discuss, generateArticle, prepareText, analyzeArticle, lookupWord, analyzeSentence,
-    reviewWriting, essayPrompt, moreVocab, LEVEL_SPEC,
+    reviewWriting, essayPrompt, toeflPrompt, moreVocab, LEVEL_SPEC,
   };
 })();
