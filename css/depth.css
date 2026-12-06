@@ -349,3 +349,26 @@
 .band { display: flex; align-items: baseline; justify-content: space-between; background: var(--ink); color: #F6F4EF; border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
 .band b { font-family: var(--serif); font-size: 28px; }
 .band small { font-size: 15px; opacity: .7; }
+
+/* 오늘의 주제 후보 */
+.cand-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.cand { display: flex; flex-direction: column; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.cand:hover { border-color: var(--ink); }
+.cand-top { display: flex; justify-content: space-between; gap: 8px; }
+.cand-type { font-size: 12px; font-weight: 750; color: var(--ink-2); letter-spacing: .02em; }
+.cand-q { font-family: var(--read); font-size: 15.5px; line-height: 1.45; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.daily-foot { display: flex; justify-content: space-between; align-items: center; margin: 6px 2px 0; }
+.tf-type > .small.muted:not(:first-child) { white-space: nowrap; }
+
+/* Expression Upgrade */
+.up-card { padding: 4px 14px; }
+.up-item { padding: 12px 0; border-top: 1px dashed var(--line); }
+.up-item:first-child { border-top: 0; }
+.up-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-bottom: 3px; }
+.up-plain { font-size: 14.5px; color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(0,0,0,.25); }
+.up-arrow { color: var(--muted); }
+.up-ups { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.up-ups b { font-family: var(--read); font-size: 17px; color: var(--ink); }
+.up-ups b + b::before { content: "·"; color: var(--muted); margin-right: 10px; font-weight: 400; }
+.up-act { display: flex; justify-content: flex-end; margin-top: 4px; }
+.up-note { margin-left: auto; }

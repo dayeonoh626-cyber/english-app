@@ -402,6 +402,30 @@ Topic area: ${category}. Make it specific and interesting for someone who works 
     return data;
   }
 
+  /* ---------- 쉬운 단어 → 학술·전문 단어 ---------- */
+  const UP_ITEM = { plain: "string", ups: ["string"], ko: "string", example: "string", example_ko: "string" };
+  async function upgradeWords({ category, exclude = [] }) {
+    const { data } = await ask({
+      system: `You help an advanced Korean learner replace everyday English with the precise vocabulary professionals and academics use. ${LEARNER}`,
+      prompt: `Field: ${category}
+Give 15 pairs where a layperson would say something plain/everyday (a word or short phrase, e.g. "big building", "make cheaper", "rule") and an expert in this field would use a specialised or academic term instead.
+For each: "plain" (the everyday wording), "ups" (1–3 professional/technical alternatives, most useful first), "ko" (Korean meaning + a short note on the nuance or when experts use it), "example" (one natural sentence from a professional context using the first alternative), "example_ko" (Korean translation).
+Mix field terminology, verbs and adjectives.${exclude.length ? " Do not repeat: " + exclude.slice(-60).join(", ") : ""}`,
+      schema: { items: [UP_ITEM] }, timeout: 40000, temperature: 0.8,
+    });
+    return (data.items || []).filter((x) => x.plain && x.ups && x.ups.length);
+  }
+  async function upgradeWord({ word }) {
+    const { data } = await ask({
+      system: `You help an advanced Korean learner replace everyday English with precise academic and professional vocabulary. ${LEARNER}`,
+      prompt: `The learner wrote this plain word or phrase (it may be in Korean): "${word}".
+Give "plain" (the everyday English form), "ko" (Korean meaning) and "options": 3–5 more academic, formal or specialised alternatives, each with "word", "nuance" (Korean: how it differs, when to use it, register), "example" (a natural academic sentence), "example_ko" (Korean).`,
+      schema: { plain: "string", ko: "string", options: [{ word: "string", nuance: "string", example: "string", example_ko: "string" }] },
+      timeout: 25000, temperature: 0.5,
+    });
+    return data;
+  }
+
   /* ---------- 5) 분야별 어휘 더 만들기 ---------- */
   async function moreVocab({ category, exclude = [] }) {
     const { data } = await ask({
@@ -421,6 +445,6 @@ JSON "words": each with "word", "pos" (n./v./adj./adv./phr.), "ko" (Korean meani
     userEntry: (text) => ({ role: "user", parts: [{ text }] }),
     modelEntry: (obj) => ({ role: "model", parts: [{ text: JSON.stringify(obj) }] }),
     chat, discuss, generateArticle, prepareText, analyzeArticle, lookupWord, analyzeSentence,
-    reviewWriting, essayPrompt, toeflPrompt, moreVocab, LEVEL_SPEC,
+    reviewWriting, essayPrompt, toeflPrompt, moreVocab, upgradeWords, upgradeWord, LEVEL_SPEC,
   };
 })();

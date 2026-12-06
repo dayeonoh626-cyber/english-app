@@ -111,6 +111,11 @@ window.Sync = (function () {
       const have = new Set((out.extraVocab[c] || []).map((w) => w.word.toLowerCase()));
       out.extraVocab[c] = (out.extraVocab[c] || []).concat(o.extraVocab[c].filter((w) => !have.has(w.word.toLowerCase())));
     }
+    out.upgradeCat = out.upgradeCat || {};
+    for (const c in o.upgradeCat || {}) {
+      const have = new Set((out.upgradeCat[c] || []).map((w) => w.plain.toLowerCase()));
+      out.upgradeCat[c] = (out.upgradeCat[c] || []).concat(o.upgradeCat[c].filter((w) => !have.has(w.plain.toLowerCase())));
+    }
     const unionBy = (a = [], b = [], key) => { const seen = new Set(a.map(key)); return a.concat(b.filter((x) => !seen.has(key(x)))); };
     out.notes = unionBy(out.notes, o.notes, (n) => n.phrase).sort((x, y) => y.date - x.date);
     out.writings = unionBy(out.writings, o.writings, (w) => w.kind + "|" + w.date).sort((x, y) => x.date - y.date);

@@ -33,6 +33,7 @@
     notes: [],           // 표현 노트 [{ phrase, why, src, date }]
     writings: [],        // 첨삭 기록 [{ kind, text, result, articleId, prompt, date }]
     extraVocab: {},      // cat → AI가 더 만든 단어
+    upgradeCat: {},      // cat → 분야 전문어 (쉬운 말 → 전문 용어)
     vstats: {},          // 단어 → [맞힘, 틀림]
     chat: null,
     discuss: {},
@@ -1356,32 +1357,170 @@
     return `<div class="tf-post">${esc(t.prompt)}</div><div class="small muted" style="margin-top:8px">🇰🇷 ${esc(t.ko || "")}</div>`;
   }
 
+  /* ---------- 오늘의 주제: 매일 AI가 새 후보 3개 (실패하면 기본 주제에서) ---------- */
+  const DAILY_KEY = "mongle-daily", DAILY_HIST = "mongle-daily-hist";
+  const todayStr = () => new Date().toLocaleDateString("sv");
+  const DAILY_TYPES = ["discussion", "independent", "email"];
+  function dailyFallback() {
+    const d = dayIndex();
+    return DAILY_TYPES.map((t, k) => ({ type: t, task: TOEFL[t][(d + k * 3) % TOEFL[t].length], fallback: true }));
+  }
+  function getDaily() {
+    try { const v = JSON.parse(localStorage.getItem(DAILY_KEY)); if (v && v.day === todayStr() && v.items && v.items.length === 3) return v; } catch (e) {}
+    return { day: todayStr(), items: dailyFallback(), fallback: true };
+  }
+  let dailyBusy = false;
+  async function refreshDaily(force) {
+    const cur = getDaily();
+    if (dailyBusy || (!cur.fallback && !force)) return;
+    dailyBusy = true;
+    try {
+      const hist = JSON.parse(localStorage.getItem(DAILY_HIST) || "[]");
+      // 분야는 날마다 돌아가며, 최근 읽은 분야를 하나 섞어요
+      const d = dayIndex() + (force ? Math.floor(Math.random() * 97) : 0);
+      const recent = Object.entries(S.read || {}).sort((a, b) => b[1] - a[1]).map(([id]) => S.articles[id] && S.articles[id].cat).filter(Boolean);
+      const cats = [recent[0] || CATS[d % CATS.length].id, CATS[(d * 7 + 5) % CATS.length].id, CATS[(d * 11 + 9) % CATS.length].id];
+      const items = await Promise.all(DAILY_TYPES.map(async (type, k) => {
+        const c = catById(cats[k]) || CATS[k];
+        return { type, task: Object.assign({ cat: c.id }, await AI.toeflPrompt({ type, category: c.en, avoid: hist })) };
+      }));
+      localStorage.setItem(DAILY_KEY, JSON.stringify({ day: todayStr(), items }));
+      localStorage.setItem(DAILY_HIST, JSON.stringify(hist.concat(items.map((x) => x.task.ko)).slice(-40)));
+      const box = $("#daily"); if (box) { box.outerHTML = dailyHtml(); bindDaily(); }
+    } catch (e) { console.warn("[daily]", e); if (force) toast(e.message); }
+    finally { dailyBusy = false; }
+  }
+  const taskQ = (type, t) => type === "discussion" ? (t.professor.post.split(/(?<=[.?!])\s+/).filter((x) => /\?$/.test(x)).slice(-2).join(" ") || t.professor.post)
+    : type === "email" ? `Email to ${t.to}: ${t.situation}` : t.prompt;
+  function dailyHtml() {
+    const D = getDaily(), [main, ...rest] = D.items;
+    const cat = (t) => { const c = catById(t.cat); return c ? `${c.icon} ${esc(c.ko)}` : ""; };
+    return `<div id="daily">
+      <div class="today-topic">
+        <div class="sp-label">✍️ 오늘의 주제</div><div class="small" style="opacity:.6;margin-top:2px">${TT[main.type].icon} ${TT[main.type].name} · ${cat(main.task)}</div>
+        <div class="tt-q">${esc(taskQ(main.type, main.task))}</div>
+        <div class="small" style="opacity:.75">🇰🇷 ${esc(main.task.ko || "")}</div>
+        <a class="btn btn-block" href="#/write/toefl/${main.type}/d0" style="margin-top:12px;background:#fff;color:var(--ink)">이 주제로 쓰기 · ${TT[main.type].min}분</a>
+      </div>
+      <div class="cand-list">${rest.map((x, k) => `<a class="cand" href="#/write/toefl/${x.type}/d${k + 1}">
+        <span class="cand-top"><span class="cand-type">${TT[x.type].icon} ${TT[x.type].name} · ${TT[x.type].min}분</span><span class="small muted">${cat(x.task)}</span></span>
+        <span class="cand-q">${esc(taskQ(x.type, x.task))}</span>
+        <span class="small muted">🇰🇷 ${esc(x.task.ko || "")}</span></a>`).join("")}</div>
+      <div class="daily-foot small muted">${D.fallback ? (dailyBusy ? "✨ 오늘의 새 주제를 만드는 중…" : "기본 주제예요") : `${D.day} · 매일 새 주제가 와요`}<button class="link-btn" id="dailyNew">🔄 다른 후보</button></div>
+    </div>`;
+  }
+  function bindDaily() {
+    const b = $("#dailyNew");
+    if (b) b.onclick = async () => { b.disabled = true; b.textContent = "만드는 중…"; await refreshDaily(true); const n = $("#dailyNew"); if (n) { n.disabled = false; n.textContent = "🔄 다른 후보"; } };
+  }
+
   function writeView(sub, arg, arg2) {
-    if (sub === "upgrade") return writeTool("upgrade");
+    if (sub === "upgrade") return arg === "sentence" ? writeTool("upgrade") : upgradeView(arg);
     if (sub === "essay") return toeflView("independent");
     if (sub === "toefl") return toeflView(arg || "discussion", arg2);
     if (sub === "phrases") return phrasesView();
     if (sub === "notes") return notesView();
     if (sub === "history") return historyView(arg);
-    const bank = TOEFL.discussion, ti = dayIndex() % bank.length, today = bank[ti];
+    const nUp = UPGRADE.reduce((n, g) => n + g.items.length, 0);
+    const row = (href, icon, title, desc, meta = "") => `<a class="tf-type" href="${href}"><span class="tf-ico">${icon}</span><span><b>${title}</b><span class="small muted">${desc}</span></span>${meta ? `<span class="small muted">${meta}</span>` : ""}<span class="ic-arrow">›</span></a>`;
     view.innerHTML = `
       <div class="page-head"><h1>Academic Writing</h1><p>토플 스타일 주제로 쓰고 채점·첨삭받아요</p></div>
-      <div class="today-topic">
-        <div class="sp-label">✍️ 오늘의 주제 · Academic Discussion</div>
-        <div class="tt-q">${esc(today.professor.post.split(/(?<=[.?!])\s+/).filter((x) => /\?$/.test(x)).slice(-2).join(" ") || today.professor.post)}</div>
-        <div class="small" style="opacity:.75">🇰🇷 ${esc(today.ko)}</div>
-        <a class="btn btn-block" href="#/write/toefl/discussion/${ti}" style="margin-top:12px;background:#fff;color:var(--ink)">이 주제로 쓰기 · 10분</a>
-      </div>
+      ${dailyHtml()}
       <div class="section-title">TOEFL Writing</div>
-      <div class="tf-types">${Object.entries(TT).map(([k, v]) => `<a class="tf-type" href="#/write/toefl/${k}"><span class="tf-ico">${v.icon}</span><span><b>${v.name}</b><span class="small muted">${v.ko} · ${v.min}분 · ${v.desc}</span></span><span class="ic-arrow">›</span></a>`).join("")}</div>
+      <div class="tf-types">${Object.entries(TT).map(([k, v]) => row(`#/write/toefl/${k}`, v.icon, v.name, `${v.ko} · ${v.min}분 · ${v.desc}`)).join("")}</div>
       <div class="section-title">더 보기</div>
-      <div class="tool-grid">
-        <a class="tool" href="#/write/upgrade"><span>🚀</span><b>Expression Upgrade</b><small>내 문장 → 학술적·세련된 영어로</small></a>
-        <a class="tool" href="#/write/phrases"><span>📚</span><b>표현 뱅크</b><small>주장·완곡·반박·인용 표현</small></a>
-        <a class="tool" href="#/write/notes"><span>💎</span><b>내 표현 노트</b><small>${S.notes.length}개 · 대화·첨삭에서 모은 표현</small></a>
+      <div class="tf-types">
+        ${row("#/write/upgrade", "🚀", "Expression Upgrade", "쉬운 단어 → 학술·전문 용어", nUp + "개")}
+        ${row("#/write/phrases", "📚", "표현 뱅크", "주장·완곡·반박·인용 표현", PHRASES.reduce((n, g) => n + g.items.length, 0) + "개")}
+        ${row("#/write/notes", "💎", "내 표현 노트", "대화·첨삭에서 모은 표현", S.notes.length + "개")}
       </div>
       <div class="section-title">첨삭 기록 <small>${S.writings.length}개</small></div>
       ${S.writings.length ? `<div class="hist-list">${S.writings.map((w, i) => ({ w, i })).reverse().slice(0, 30).map(({ w, i }) => `<a href="#/write/history/${i}" class="hist"><span class="h-kind">${KIND_KO[w.kind] || w.kind}</span><span class="h-txt">${esc(w.text.slice(0, 70))}</span><span class="small muted">${w.result && w.result.band ? "★" + esc(w.result.band) + " · " : ""}${new Date(w.date).toLocaleDateString()}</span></a>`).join("")}</div>` : `<div class="card center small muted">아직 기록이 없어요</div>`}`;
+    bindDaily();
+    refreshDaily();
+  }
+
+  /* ---------- Expression Upgrade: 쉬운 말 → 학술·전문 용어 ---------- */
+  function upItemHtml(plain, ups, ko, ex, exKo) {
+    const list = Array.isArray(ups) ? ups : String(ups).split(/\s*·\s*/);
+    return `<div class="up-item">
+      <div class="up-row"><span class="up-plain">${esc(plain)}</span><span class="up-arrow">→</span><span class="up-ups">${list.map((u) => `<b>${esc(u)}</b>`).join("")}</span><button class="mini-btn up-note" data-note="${esc(list[0])}" data-why="${esc(plain + " → " + list.join(", ") + " · " + ko)}">+ 노트</button></div>
+      <div class="small muted">${esc(ko)}</div>
+      ${ex ? `<div class="ph-ex">${esc(ex)} <button class="mini-btn" data-say="${esc(ex)}">🔊</button></div>${exKo ? `<div class="small muted">${esc(exKo)}</div>` : ""}` : ""}
+    </div>`;
+  }
+  function upgradeView(tab) {
+    if (!["words", "field"].includes(tab)) tab = "words";
+    S.upgradeCat = S.upgradeCat || {};
+    view.innerHTML = `
+      ${back("#/write", "Writing")}
+      <div class="page-head"><h1>🚀 Expression Upgrade</h1><p>쉬운·일상 단어를 학술적이고 전문적인 단어로 바꿔 써요</p></div>
+      <div class="seg seg3">
+        <a href="#/write/upgrade/words" class="${tab === "words" ? "on" : ""}">🔤 기본 단어</a>
+        <a href="#/write/upgrade/field" class="${tab === "field" ? "on" : ""}">🏛 분야 전문어</a>
+        <a href="#/write/upgrade/sentence">✍️ 문장 통째로</a>
+      </div>
+      <div id="upBody"></div>`;
+    const body = $("#upBody");
+    if (tab === "words") {
+      body.innerHTML = `
+        <div class="search-row"><input class="input" id="upQ" placeholder="쉬운 단어 검색 (예: show, 많은, problem)" autocomplete="off" /></div>
+        <div class="pill-group" id="upG" style="margin:10px 0 4px"><button data-g="" class="on">전체</button>${UPGRADE.map((g) => `<button data-g="${g.id}">${g.icon} ${esc(g.title)}</button>`).join("")}</div>
+        <div id="upAsk"></div>
+        <div id="upList"></div>`;
+      let g = "";
+      const draw = () => {
+        const q = $("#upQ").value.trim().toLowerCase();
+        const groups = UPGRADE.filter((x) => !g || x.id === g).map((x) => ({ x, items: x.items.filter((it) => !q || it.slice(0, 3).join(" ").toLowerCase().includes(q)) })).filter((r) => r.items.length);
+        $("#upList").innerHTML = groups.length ? groups.map(({ x, items }) => `<div class="section-title">${x.icon} ${esc(x.title)} <small>${items.length}</small></div><div class="card up-card">${items.map((it) => upItemHtml(it[0], it[1], it[2], it[3])).join("")}</div>`).join("")
+          : `<div class="card center small muted">목록에 없어요. 위의 ✨ 버튼으로 AI에게 물어보세요.</div>`;
+        $("#upAsk").innerHTML = q ? `<button class="btn btn-sm btn-block btn-ghost" id="upAI" style="margin:8px 0">✨ "${esc(q)}" 더 학술적인 말 AI에게 묻기</button>` : "";
+        if ($("#upAI")) $("#upAI").onclick = async (e) => {
+          const b = e.currentTarget; b.disabled = true; b.textContent = "찾는 중…";
+          try {
+            const r = await AI.upgradeWord({ word: q });
+            $("#upAsk").innerHTML = `<div class="card up-card" style="margin:8px 0"><div class="sp-label">✨ AI 추천 · ${esc(r.plain || q)} (${esc(r.ko || "")})</div>${(r.options || []).map((o) => upItemHtml(r.plain || q, [o.word], o.nuance, o.example, o.example_ko)).join("")}</div>`;
+            bindNoteBtns($("#upAsk"), "Expression Upgrade");
+          } catch (err) { $("#upAsk").innerHTML = `<div class="notice warn">${esc(err.message)}</div>`; }
+        };
+        bindNoteBtns($("#upList"), "Expression Upgrade");
+      };
+      $("#upQ").oninput = draw;
+      $("#upQ").onkeydown = (e) => { if (e.key === "Enter" && $("#upAI")) $("#upAI").click(); };
+      $$("#upG button").forEach((b) => (b.onclick = () => { g = b.dataset.g; $$("#upG button").forEach((x) => x.classList.toggle("on", x === b)); draw(); }));
+      draw();
+      return;
+    }
+    // 분야 전문어 (AI가 만들고 저장해요)
+    const sel = sessionStorage.getItem("mongle-up-cat") || (CATS[0] && CATS[0].id);
+    body.innerHTML = `
+      <div class="row" style="gap:8px"><select class="input" id="upCat">${CATS.map((c) => `<option value="${c.id}" ${c.id === sel ? "selected" : ""}>${c.icon} ${esc(c.ko)}${(S.upgradeCat[c.id] || []).length ? " · " + S.upgradeCat[c.id].length : ""}</option>`).join("")}</select></div>
+      <p class="small muted" style="margin:8px 2px">이 분야 사람들이 쉬운 말 대신 쓰는 전문 용어예요. 처음 열 때 AI가 만들고, 저장해 둬요.</p>
+      <div id="fieldList"></div>`;
+    const drawField = async (more) => {
+      const id = $("#upCat").value, c = catById(id);
+      sessionStorage.setItem("mongle-up-cat", id);
+      const have = S.upgradeCat[id] || [];
+      const box = $("#fieldList");
+      const render = () => {
+        const L = S.upgradeCat[id] || [];
+        box.innerHTML = `${L.length ? `<div class="card up-card">${L.map((it) => upItemHtml(it.plain, it.ups, it.ko, it.example, it.example_ko)).join("")}</div>` : ""}
+          <button class="btn btn-sm btn-block btn-ghost" id="upMore" style="margin-top:10px">✨ ${L.length ? "15개 더 만들기" : "이 분야 전문어 만들기"}</button>`;
+        bindNoteBtns(box, "Expression Upgrade");
+        $("#upMore").onclick = () => drawField(true);
+      };
+      if (have.length && !more) return render();
+      box.insertAdjacentHTML(more ? "beforeend" : "afterbegin", loading(`${c.ko} 전문어를 모으는 중…`));
+      if ($("#upMore")) $("#upMore").disabled = true;
+      try {
+        const fresh = await AI.upgradeWords({ category: c.en, exclude: have.map((x) => x.plain) });
+        const seen = new Set(have.map((x) => x.plain.toLowerCase()));
+        S.upgradeCat[id] = have.concat(fresh.filter((x) => !seen.has(x.plain.toLowerCase()))); save();
+        if ($("#upCat") && $("#upCat").value === id) render();
+      } catch (err) { box.innerHTML = `<div class="notice warn">${esc(err.message)}</div>`; }
+    };
+    $("#upCat").onchange = () => drawField();
+    drawField();
   }
 
   function toeflView(type, idx) {
@@ -1389,7 +1528,9 @@
     const T = TT[type], bank = TOEFL[type];
     const curKey = "mongle-toefl-" + type;
     let task;
-    if (idx != null && idx !== "" && bank[+idx]) { task = bank[+idx]; sessionStorage.setItem(curKey, JSON.stringify(task)); }
+    const dm = /^d(\d)$/.exec(idx || ""), dItem = dm && getDaily().items[+dm[1]];
+    if (dItem && dItem.type === type) { task = dItem.task; sessionStorage.setItem(curKey, JSON.stringify(task)); }
+    else if (idx != null && idx !== "" && bank[+idx]) { task = bank[+idx]; sessionStorage.setItem(curKey, JSON.stringify(task)); }
     else { try { task = JSON.parse(sessionStorage.getItem(curKey)); } catch (e) {} }
     if (!task) { task = bank[Math.floor(Math.random() * bank.length)]; sessionStorage.setItem(curKey, JSON.stringify(task)); }
     const draftKey = "mongle-draft-toefl-" + type;
@@ -1603,7 +1744,7 @@
 
   /* ================= 동기화 (다른 기기와 기록 맞추기) ================= */
   const DEVICE = localStorage.getItem("mongle-device") || (() => { const d = uid(); localStorage.setItem("mongle-device", d); return d; })();
-  const SYNC_KEYS = ["articles", "analysis", "read", "saved", "notes", "writings", "extraVocab", "chat", "discuss", "vstats", "streak", "hiddenSeeds", "tomb", "resetAt"];
+  const SYNC_KEYS = ["articles", "analysis", "read", "saved", "notes", "writings", "extraVocab", "upgradeCat", "chat", "discuss", "vstats", "streak", "hiddenSeeds", "tomb", "resetAt"];
   const syncState = () => { const o = {}; SYNC_KEYS.forEach((k) => (o[k] = S[k])); return JSON.parse(JSON.stringify(o)); };
   let syncT = null, syncChain = Promise.resolve(), syncInfo = { status: "off", at: 0, msg: "" };
 
