@@ -1545,7 +1545,7 @@
         <button class="tog" id="aiNew">✨ 이 분야로 새 주제</button>
       </div>
       <div class="card stack">
-        <div class="row-between"><span class="timer" id="timer">⏱ ${T.min}:00</span><span class="small muted" id="wc">0 / ${T.words} words</span></div>
+        <div class="row-between"><span class="row" style="gap:8px"><button class="tog" id="tBtn">▶ Start</button><span class="timer" id="timer">⏱ ${T.min}:00</span></span><span class="small muted" id="wc">0 / ${T.words} words</span></div>
         <textarea class="input write-area" id="wa" rows="${type === "independent" ? 14 : 9}" placeholder="${type === "email" ? "Dear …," : "Write your response here…"}"></textarea>
         <div class="row-between"><button class="link-btn" id="clear">지우기</button><button class="btn btn-sm" id="check">채점·첨삭 받기</button></div>
       </div>
@@ -1554,7 +1554,7 @@
     ta.value = localStorage.getItem(draftKey) || "";
     const wc = () => { const n = ta.value.split(/\s+/).filter(Boolean).length; $("#wc").textContent = `${n} / ${T.words} words`; $("#wc").style.color = n >= T.words ? "var(--mint)" : ""; };
     wc();
-    // 타이머: 처음 입력할 때 시작
+    // 타이머: Start 버튼을 눌렀을 때만
     let t0 = null, iv = null;
     const tick = () => {
       const left = T.min * 60 - Math.floor((Date.now() - t0) / 1000);
@@ -1564,7 +1564,11 @@
       el.classList.toggle("over", left < 0);
     };
     onCleanup(() => clearInterval(iv));
-    ta.oninput = () => { wc(); localStorage.setItem(draftKey, ta.value); if (!t0) { t0 = Date.now(); iv = setInterval(tick, 1000); tick(); } };
+    ta.oninput = () => { wc(); localStorage.setItem(draftKey, ta.value); };
+    $("#tBtn").onclick = () => {
+      if (t0) { clearInterval(iv); t0 = null; $("#timer").textContent = `⏱ ${T.min}:00`; $("#timer").classList.remove("over"); $("#tBtn").textContent = "▶ Start"; return; }
+      t0 = Date.now(); iv = setInterval(tick, 1000); tick(); $("#tBtn").textContent = "■ Stop"; ta.focus();
+    };
     const setTask = (t) => { task = t; sessionStorage.setItem(curKey, JSON.stringify(t)); $("#task").innerHTML = taskHtml(type, t); $("#result").innerHTML = ""; };
     $("#other").onclick = () => { const rest = bank.filter((x) => JSON.stringify(x) !== JSON.stringify(task)); setTask(rest[Math.floor(Math.random() * rest.length)]); };
     $("#aiNew").onclick = async (e) => {
