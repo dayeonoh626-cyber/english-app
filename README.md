@@ -21,3 +21,7 @@ js/speech.js    TTS / 음성 인식
 js/data/categories.js  분야 + 전문 어휘   js/data/articles.js  샘플 글   js/data/phrases.js  표현 뱅크
 ```
 새 버전을 올릴 때 `sw.js`의 `CACHE` 숫자를 올려 주세요.
+
+## ☁️ 기기 간 동기화 (이메일 로그인)
+설정 → 계정에서 이메일/비밀번호로 가입 → 인증 메일 링크 클릭 → "인증 완료했어요" → 동기화 시작.
+Firebase 콘솔에서 한 번만 설정: Authentication → 이메일/비밀번호 사용 설정, Firestore 데이터베이스 만들기 + `firestore.rules` 내용을 규칙에 붙여 넣기.
