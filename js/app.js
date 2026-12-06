@@ -80,7 +80,7 @@
   function updateStreak() { $("#streakChip").textContent = streakNow() + "일 연속"; }
 
   if (!S.settings.autoSpeak2) { S.settings.autoSpeak = true; S.settings.autoSpeak2 = true; }
-  Speech.setRate(S.settings.rate); Speech.setVoice(S.settings.voice); Speech.setAccent(S.settings.accent);
+  Speech.setRate(S.settings.rate); Speech.setVoice(S.settings.voice); Speech.setAccent(S.settings.accent); Speech.setMode(S.settings.soundMode);
 
   /* ================= small UI ================= */
   const ICON = {
@@ -832,6 +832,7 @@
     async function send(text) {
       if (busy) return;
       busy = true; inp.setDisabled(true);
+      if (S.settings.autoSpeak) Speech.prime();
       const me = { kind: "me", text };
       c.ui.push(me); log.appendChild(renderMsg(me)); inp.clear();
       c.history.push(AI.userEntry(text));
@@ -1695,7 +1696,12 @@
         <div class="field"><label>목소리</label><div class="row"><select class="input" id="voice"></select><button class="speak-btn" id="test">${ICON.speaker}</button></div></div>
         <label class="row" style="font-weight:700;cursor:pointer"><input type="checkbox" id="auto" ${st.autoSpeak ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--ink)" /> AI 채팅 답변 자동으로 읽기</label>
         ${Speech.isApple ? `<details class="hint-box"><summary>🍎 더 자연스러운 애플 목소리 받기 (무료)</summary><div class="small">아이폰: <b>설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 영어</b>에서 <b>Ava · Zoe · Evan · Nathan</b> 중 하나의 <b>(고품질)</b> 또는 <b>(프리미엄)</b>을 내려받으세요. 맥: 시스템 설정 → 손쉬운 사용 → 읽기 및 말하기 → 시스템 음성 → 음성 관리. 받은 뒤 앱을 다시 열면 '자동'이 그 목소리를 골라요.</div></details>` : ""}
-        <p class="small muted" style="margin:0">🔇 아이폰 무음 모드에서도 소리가 나요. 소리가 안 나면 화면을 한 번 누른 뒤 다시 들어 보세요.</p>
+        ${Speech.isIOS || Speech.isApple ? `<div class="field"><label>🔇 무음 모드 · 유튜브와 함께</label>
+          <div class="snd-modes" id="sndMode">
+            <button data-m="both" class="${st.soundMode !== "mix" ? "on" : ""}"><b>🔊 무음 모드에서도 듣기</b><span>무음 스위치를 켜도 들려요. 몽글이 읽는 몇 초 동안만 유튜브가 멈추고, 다 읽으면 오디오를 바로 돌려줘요.</span></button>
+            <button data-m="mix" class="${st.soundMode === "mix" ? "on" : ""}"><b>🎧 유튜브와 겹쳐 듣기</b><span>유튜브·음악을 끊지 않고 그 위에 같이 들려요. 대신 무음 스위치를 켜면 몽글 소리는 안 들려요.</span></button>
+          </div>
+          <p class="small muted" style="margin:6px 2px 0">아이폰에서는 웹앱이 '무음 모드 무시'와 '다른 앱과 동시 재생'을 한꺼번에 할 수 없어서 둘 중 하나를 골라야 해요. 유튜브가 자동으로 다시 재생되지 않으면 ▶ 한 번만 눌러 주세요.</p></div>` : ""}
       </div>
       <div class="section-title">💾 내 학습 데이터</div>
       <div class="card stack">
@@ -1721,6 +1727,7 @@
     $("#voice").onchange = (e) => { st.voice = e.target.value; Speech.setVoice(st.voice); save(); };
     $("#test").onclick = (e) => Speech.speak("The crux of the matter is who actually benefits from the policy.", { btn: e.currentTarget });
     $("#auto").onchange = (e) => { st.autoSpeak = e.target.checked; save(); };
+    $$("#sndMode button").forEach((b) => (b.onclick = () => { st.soundMode = b.dataset.m; Speech.setMode(st.soundMode); save(); $$("#sndMode button").forEach((x) => x.classList.toggle("on", x === b)); }));
     $("#exp").onclick = () => {
       const blob = new Blob([JSON.stringify(S)], { type: "application/json" });
       const u = URL.createObjectURL(blob);

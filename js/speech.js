@@ -1,5 +1,5 @@
 /* 듣기(브라우저 TTS) · 말하기(브라우저 음성 인식) — 영어
-   - 아이폰 무음 모드에서도 소리: 오디오 세션을 'playback'으로 바꾸고, 첫 터치 때 무음 오디오를 한 번 재생해 깨워요
+   - 아이폰 무음 모드: 말하는 동안만 오디오를 잡고(playback) 끝나면 놓아요(ambient) → 유튜브 등 다른 앱 소리와 번갈아 들을 수 있어요
    - 목소리: 기기에 있는 가장 자연스러운 무료 음성을 골라요 (애플 Premium/Enhanced → Natural/Neural → Google 순) */
 window.Speech = (function () {
   const synth = window.speechSynthesis;
@@ -8,20 +8,41 @@ window.Speech = (function () {
 
   /* ---------- 무음 모드에서도 소리 나게 ---------- */
   const SILENT = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
-  let silentEl = null, unlocked = false;
-  function applySession() { try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {} }
-  function unlock() {
-    applySession();
-    if (unlocked) return;
-    try {
-      silentEl = silentEl || Object.assign(new Audio(SILENT), { preload: "auto" });
-      silentEl.setAttribute("playsinline", "");
-      const p = silentEl.play();
-      if (p && p.then) p.then(() => { unlocked = true; }).catch(() => {});
-    } catch (e) {}
+  // 소리 모드
+  //  - "both": 무음 모드에서도 들려요. 말하는 동안만 오디오를 잡고, 끝나면 바로 돌려줘서 유튜브·음악이 다시 나올 수 있어요
+  //  - "mix" : 유튜브·음악 위에 겹쳐 들려요(끊지 않음). 대신 무음 스위치를 켜면 안 들려요
+  let mode = "both", silentEl = null, holding = false, releaseT = null;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  function setSession(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) {} }
+  function silent() {
+    if (!silentEl) { silentEl = new Audio(SILENT); silentEl.loop = true; silentEl.preload = "auto"; silentEl.setAttribute("playsinline", ""); }
+    return silentEl;
   }
-  applySession();
-  ["pointerdown", "touchend", "keydown"].forEach((ev) => window.addEventListener(ev, unlock, { capture: true, passive: true }));
+  // 말하기 직전: 무음 모드에서도 나오게 오디오를 잡아요
+  function hold() {
+    clearTimeout(releaseT);
+    if (mode !== "both") { setSession("ambient"); return; }
+    setSession("playback");
+    if (isIOS && !holding) { holding = true; try { const p = silent().play(); if (p && p.catch) p.catch(() => { holding = false; }); } catch (e) { holding = false; } }
+  }
+  // 다 읽은 뒤: 오디오를 놓아서 다른 앱 소리가 돌아오게 해요
+  function release() {
+    clearTimeout(releaseT);
+    releaseT = setTimeout(() => {
+      if (synth && (synth.speaking || synth.pending)) return release(); // 아직 읽는 중이면 조금 뒤 다시 확인
+      if (silentEl) { try { silentEl.pause(); } catch (e) {} }
+      holding = false;
+      setSession("ambient");
+    }, 600);
+  }
+  // 앱을 열기만 해서는 다른 앱 소리를 끊지 않아요
+  setSession("ambient");
+  // 첫 터치 때 음성 엔진만 깨워요 (소리는 안 나요)
+  let primed = false;
+  window.addEventListener("pointerdown", () => {
+    if (primed || !synth) return; primed = true;
+    try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } catch (e) {}
+  }, { capture: true, passive: true });
 
   /* ---------- 목소리 고르기 ---------- */
   // 로봇 같은 효과음 목소리(맥/아이폰의 Eloquence·노벨티 음성)는 빼요
@@ -52,7 +73,7 @@ window.Speech = (function () {
 
   /* ---------- 읽기 ---------- */
   let curBtn = null;
-  function stop() { if (synth) synth.cancel(); if (curBtn) curBtn.classList.remove("playing"); curBtn = null; }
+  function stop() { if (synth) synth.cancel(); if (curBtn) curBtn.classList.remove("playing"); curBtn = null; release(); }
   function utter(text, opts = {}) {
     const u = new SpeechSynthesisUtterance(String(text));
     const v = pick();
@@ -63,11 +84,12 @@ window.Speech = (function () {
   }
   function speak(text, opts = {}) {
     if (!synth || !text) return;
-    unlock();
-    stop();
+    if (synth) synth.cancel();
+    if (curBtn) curBtn.classList.remove("playing");
+    hold();
     const u = utter(text, opts);
     if (opts.btn) { curBtn = opts.btn; curBtn.classList.add("playing"); }
-    u.onend = u.onerror = () => { if (opts.btn) opts.btn.classList.remove("playing"); if (curBtn === opts.btn) curBtn = null; opts.onend && opts.onend(); };
+    u.onend = u.onerror = () => { if (opts.btn) opts.btn.classList.remove("playing"); if (curBtn === opts.btn) curBtn = null; release(); opts.onend && opts.onend(); };
     synth.speak(u);
   }
 
@@ -86,14 +108,17 @@ window.Speech = (function () {
         final = final || t;
       };
       rec.onerror = (e) => reject(new Error(e.error === "not-allowed" ? "마이크 권한을 허용해 주세요." : "음성을 알아듣지 못했어요."));
-      rec.onend = () => { applySession(); resolve(final.trim()); };
+      rec.onend = () => { release(); resolve(final.trim()); };
       rec.start();
       listen.stop = () => { try { rec.stop(); } catch (e) {} };
     });
   }
 
   return {
-    speak, stop, listen, utter, sttSupported: !!SR, isApple,
+    speak, stop, listen, utter, sttSupported: !!SR, isApple, isIOS,
+    // 터치 순간에 한 번 오디오 권한을 받아 둬요 (나중에 자동으로 읽을 때 쓰려고)
+    prime: () => { if (mode === "both" && isIOS) { hold(); release(); } },
+    setMode: (m) => (mode = m === "mix" ? "mix" : "both"), getMode: () => mode,
     voices: () => voices, quality, current: () => pick(),
     setRate: (r) => (rate = r), setVoice: (n) => (voiceName = n || ""),
     setAccent: (a) => (accent = a || "en-US"), getAccent: () => accent,
