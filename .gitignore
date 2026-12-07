@@ -1,2 +1,8 @@
 .env
 *.key
+__pycache__/
+out/
+shots*/
+ipad/
+*.log
+.claude/settings.local.json

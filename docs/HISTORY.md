@@ -1,0 +1,33 @@
+# History and decisions
+
+Verbatim user messages: `docs/REQUESTS.md`. This file records what was built for each request, plus why.
+
+## Releases (git log, oldest first)
+1. **309d2ec Depth: advanced English study app** (2026-12-05). Initial spec: AI free conversation (role-play set in the first message), specialist vocab per field, academic reading L1–L5 (L1 news/magazine, L2 specialist columns, L3 research reports, L4 academic papers, L5 graduate), with per-sentence translation, sentence-structure analysis, key vocab extraction, claim/evidence analysis, English summary, own-opinion writing, Deep Discussion (corrections + better expressions), Academic Writing & Expression Upgrade. Word-click bubble, side panel, tabs modelled on the user's deutsch-app (말랑). Deployed to GitHub Pages ("배포해줘").
+2. **6018633 Rename app to Mongle** ("이름 Mongle로 해줘").
+3. **2e9be69 Vocab: 5,371 words**. Request: at least 150–200+ words per category, search inside a category, quizzes. 22 categories (Graduate added). Generated with Gemini on the live site (tools/vocab), Korean glosses fixed by hand where garbled; the Startups key rename once broke counts and was fixed in raw and rebuilt.
+4. **f4bbe06 Email login with verification and cross-device sync**. Firebase Auth email/password + sendEmailVerification, Firestore gzip doc per user, merge with tombstones. The user asked if email/password alone is enough: yes, but Firestore must exist; the user enabled Auth ("로그인기능은 켰는데").
+5. **9b663ed Firestore security rules and sync docs** (README).
+6. **bb30230** Requests: word lookup in title/subtitle; sound in silent mode; natural Apple voices for chat auto-read; sync UI only in Settings; TOEFL-style writing with prompts; home: recent readings and "내가 찾은 글로 공부하기" moved to the bottom. Then: AI model setting removed from Settings; "기록" explained and renamed "💾 내 학습 데이터".
+7. **b2ddb50** Expression Upgrade rebuilt around words (plain/everyday → academic/specialist; 158 built-in + AI per field + AI lookup); today's topic now 3 candidates (discussion, independent, email), refreshed daily by AI with a 40-item no-repeat history; "더 보기" layout cleaned up.
+8. **d85041d** Timer starts only from a ▶ Start button (user picks when).
+9. **13d6324** Sound: audible in silent mode only while speaking, then the audio session is released so YouTube resumes; optional "mix with YouTube" mode. iOS cannot do both at once, so it is a setting.
+10. **b44605d** iPad UX/UI (rail sidebar, wide grids, split TOEFL editor, docked analysis panel); better natural voice choice (Korean voice labels, voiceURI matching), sentence-by-sentence reading. sw `mongle-v9`.
+11. **2026-12-07 Moved to `C:\Users\dayeon\Mongle`** (cloned with full history; same GitHub remote). Added CLAUDE.md, docs/, tools/ (tests and vocab pipeline moved out of the temp scratchpad).
+
+## Decisions worth keeping
+- No build step, no framework: the app must stay editable and deployable with git push alone.
+- Free tier only. Gemini via Firebase AI Logic (no key in the client beyond the public Firebase config), protected by App Check.
+- AI prompts use gender-neutral wording.
+- Vocab ships as static JSON per category (lazy loaded) rather than AI calls, to save quota and work offline.
+- TOEFL formats follow the current iBT: Academic Discussion (10 min, 100+ words), Write an Email (7 min, 3 bullets), plus classic Independent Essay (30 min, 300 words). Scored as a 0–5 band with a band-5 model answer.
+- Sound mode default is "both" (silent-mode audible, YouTube released after speech).
+- Settings intentionally has no AI model picker.
+
+## Known issues / fixed bugs (do not regress)
+- Phone home stats overflowed → `.stat {min-width: 0}`.
+- Dark frame around the view on iPad → `.view:focus-visible {outline: none}`.
+- Sentence chunker split "1.5" → split only on punctuation followed by whitespace.
+- Audio session stayed "playback" → `release()` reschedules while still speaking.
+- Firestore "client is offline" = the database has not been created yet (user action pending).
+- Auth "configuration-not-found" = Auth not enabled (fixed by the user).

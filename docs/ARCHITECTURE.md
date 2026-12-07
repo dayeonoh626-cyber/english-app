@@ -1,0 +1,67 @@
+# Architecture
+
+## Files
+| Path | Role |
+|---|---|
+| `index.html` | Shell: topbar (brand "M" Mongle, streak chip), `#view`, tabbar (카테고리 / Vocab / Writing / AI 채팅), side panel, script tags |
+| `sw.js` | Service worker. `CACHE = "mongle-vN"`. Network-first for same origin, cache-first for CDN. `CORE` lists precached files |
+| `manifest.webmanifest`, `icons/` | PWA install |
+| `js/config.js` | Public Firebase web config + `recaptchaSiteKey` (App Check) |
+| `js/ai.js` | `window.AI`: all Gemini calls (Firebase AI Logic) |
+| `js/speech.js` | `window.Speech`: TTS/STT, voice ranking, iOS audio session |
+| `js/sync.js` | `window.Sync`: Firebase Auth (email + verification) and Firestore sync |
+| `js/app.js` | Everything else: state `S`, hash router, all views |
+| `js/data/categories.js` | 22 categories (id, ko name, icon, word count) |
+| `js/data/vocab/<id>.json` | 5,371 specialist words, loaded on demand |
+| `js/data/articles.js` | Seed reading articles |
+| `js/data/phrases.js` | Expression bank (academic phrases) |
+| `js/data/toefl.js` | `window.TOEFL` = {discussion: 8, email: 6, independent: 8} task bank |
+| `js/data/upgrade.js` | `window.UPGRADE`: 5 groups (verb 46, adj 34, noun 26, link 27, phrase 25 = 158), items `[plain, "up · up", ko nuance, example]` |
+| `css/style.css` | Base styles (inherited from the earlier deutsch-app look) |
+| `css/depth.css` | Mongle-specific styles + responsive (768 / 1024 px) |
+| `firestore.rules` | `users/{uid}` readable/writable only by that uid with `email_verified` |
+| `tools/tests/` | Playwright scripts (see TESTING.md) |
+| `tools/vocab/` | Vocab generation (`gen_vocab.py`, runs AI on the live site) and `build_vocab.py` (raw/ → js/data/vocab + counts) |
+
+## AI (`js/ai.js`)
+- Firebase AI Logic, Gemini backend, free tier. Model `gemini-3.5-flash-lite`, fallback `gemini-4-hydrogen`. App Check enforced (github.io only).
+- Core helper: `ask({system, prompt | contents, schema, timeout, temperature})` → JSON via responseSchema.
+- Exports: `chat`, `discuss`, `generateArticle`, `prepareText`, `analyzeArticle`, `lookupWord`, `analyzeSentence`, `reviewWriting` (WRITE_SCHEMA incl. `band` 0–5 and a model answer; kinds summary / opinion / upgrade / essay / discussion / email / independent), `essayPrompt`, `toeflPrompt({type, category, avoid})`, `moreVocab`, `upgradeWords({category, exclude})` → 15 × {plain, ups[], ko, example, example_ko}, `upgradeWord({word})` → {plain, ko, options[{word, nuance, example, example_ko}]}, `LEVEL_SPEC` (L1–L5), `firebase()`.
+
+## State and sync
+- `S` in localStorage, `DEFAULTS` in app.js. Includes settings (accent, rate, voice, `soundMode`, `autoSpeak` default true via `autoSpeak2` migration, `voiceTipOff`), vocab stats `vstats`, `extraVocab`, `upgradeCat`, `writings`, readings, streak.
+- Sync: Firestore doc `users/{uid}` = {data: gzip Bytes, ts, device, v, size}.
+  - Versioning with `S._mod` / `S._sync`; deletions as tombstones in `S.tomb`; `resetAt` for full resets.
+  - Merge = union, newer side wins; `vstats` element-wise max; `extraVocab` and `upgradeCat` merged per category (`upgradeCat` by `plain`).
+  - `SYNC_KEYS` in app.js lists synced keys.
+  - Sync UI appears only in Settings.
+- `Sync` exports: init, onChange, user, verified, signUp, signIn, signOut, resendVerification, resetPassword, refresh, push, pull, watch, stopWatch, merge.
+
+## Speech (`js/speech.js`)
+- Modes (Settings › 소리, Apple devices only):
+  - `both` (default): while speaking, set `navigator.audioSession.type = "playback"` and loop a silent WAV so it sounds even with the silent switch on. Release 600 ms after speech ends (reschedule while still speaking) back to `ambient`, so YouTube can resume.
+  - `mix`: always `ambient`. Plays alongside YouTube, but is muted by the silent switch.
+- `prime()`: a volume-0 utterance on the first pointerdown (and when sending a chat with auto-read on), to unlock iOS.
+- Voice ranking: Premium/프리미엄 +60, Enhanced/고품질/향상 +45 (name + voiceURI), Natural/Neural/Online +50, Siri +40, known good Apple names +20, Google +15; novelty voices excluded. In the chat view, Apple users without a natural voice see a `.voice-tip` explaining how to download one.
+- `clean()` strips emoji/markdown. `chunks()` splits on sentence punctuation followed by whitespace (so "1.5" stays intact) and merges chunks under 160 chars; utterances are queued sentence by sentence.
+- Exports: speak(text, {btn, rate, onend}), stop, listen, utter, sttSupported, isApple, isIOS (incl. iPadOS via maxTouchPoints), prime, setMode, getMode, voices, quality, current, natural, _chunks, setRate, setVoice, setAccent, getAccent.
+
+## Views (hash routes in app.js)
+- **Home**: stats, categories grid, then (bottom) recent readings and "내가 찾은 글로 공부하기" import card.
+- **Category / Reading**: AI articles L1–L5. Every word is clickable (title and subtitle too) → bubble from `lookupWord`. Side panel: sentence structure and grammar (`analyzeSentence`), key vocab, claims and evidence (`analyzeArticle`), Deep Discussion (`discuss`).
+- **Vocab**: 22 categories, search, quizzes, `moreVocab`.
+- **Writing** (`writeView(sub, arg, arg2)`):
+  - Main page: today's topic card (3 daily items: discussion, independent, email; "🔄 다른 후보"), TOEFL task list, "더 보기" rows (Expression Upgrade 158개, 표현 뱅크, 내 표현 노트), history with band.
+  - Daily topics: localStorage `mongle-daily` {day, items}, history `mongle-daily-hist` (last 40). `refreshDaily()` runs 3 parallel `toeflPrompt` calls, categories rotated by day plus the last-read category; `dailyFallback()` rotates the bank.
+  - `toeflView(type, idx)`: idx `d0..d2` = daily items, else bank index. Layout `.tf-split > .tf-l` (task) / `.tf-r` (editor + result). Timer only via `#tBtn` (▶ Start / ■ Stop resets). Word count; draft in `mongle-draft-toefl-<type>`; AI new topic by category; submit → `reviewWriting` → saved in `S.writings` {kind, text, result, prompt, task, minutes, date}.
+  - `reviewHtml`: `.band` "TOEFL 예상 점수 X / 5", model answer labelled "📄 5점 모범 답안" (not for upgrade/summary).
+  - `upgradeView(tab)`: 기본 단어 (search, group pills, AI lookup via `upgradeWord`) / 분야 전문어 (category select, cached `S.upgradeCat[cat]`, "15개 더 만들기") / 문장 통째로 (sentence rewrite tool). Items via `upItemHtml(plain, ups, ko, ex, exKo)` with "+ 노트" and 🔊.
+  - Also phrases (표현 뱅크), notes (내 표현 노트), history (`KIND_KO`, task, minutes).
+- **AI 채팅**: role-play set by the first message; auto-read replies (natural voice).
+- **Settings**: account/sync at top; sound (accent, rate, voice list with quality, auto-read, Apple voice tip, `#sndMode` both/mix); "💾 내 학습 데이터" (stats, backup export/import, clear cache, reset). No AI model picker (removed on purpose).
+
+## Responsive
+- < 768 px: phone, bottom tabbar.
+- ≥ 768 px: left icon rail (`--rail: 88px`), `--tabbar-h: 0`, wider grids.
+- ≥ 1024 px: rail 208 px with labels, TOEFL editor split into two columns, side panel docked (`body.panel-open .app {padding-right: 440px}`).
+- `.view:focus, .view:focus-visible {outline: none}` (fixes a dark frame on iPad). `.stat {min-width: 0}` (fixes phone overflow).
