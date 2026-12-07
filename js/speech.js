@@ -48,10 +48,12 @@ window.Speech = (function () {
   // 로봇 같은 효과음 목소리(맥/아이폰의 Eloquence·노벨티 음성)는 빼요
   const NOVELTY = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Fred|Junior|Ralph|Kathy|Grandma|Grandpa|Eddy|Flo|Reed|Rocko|Sandy|Shelley/i;
   const APPLE_GOOD = /\b(Ava|Zoe|Evan|Nathan|Allison|Susan|Tom|Noelle|Joelle|Samantha|Serena|Daniel|Kate|Oliver|Stephanie|Jamie|Karen|Lee|Matilda|Moira|Fiona|Arthur|Martha)\b/i;
+  // 아이폰은 기기 언어로 이름을 보여줘요: "Ava (프리미엄)", "Zoe (향상된 음질)" — voiceURI에도 premium/enhanced가 들어 있어요
   function score(v) {
     let s = 0;
-    if (/Premium/i.test(v.name)) s += 60;
-    else if (/Enhanced|고품질|향상/i.test(v.name)) s += 45;
+    const id = v.name + " " + (v.voiceURI || "");
+    if (/Premium|프리미엄|プレミアム/i.test(id)) s += 60;
+    else if (/Enhanced|고품질|향상|拡張/i.test(id)) s += 45;
     if (/Natural|Neural|Online/i.test(v.name)) s += 50;
     if (/Siri/i.test(v.name)) s += 40;
     if (APPLE_GOOD.test(v.name)) s += 20;
@@ -82,15 +84,38 @@ window.Speech = (function () {
     u.rate = opts.rate || rate;
     return u;
   }
+  // 소리 내어 읽기 좋게: 이모지·마크다운 기호를 빼고, 문장 단위로 나눠요 (아이폰은 긴 글을 중간에 끊기도 해요)
+  function clean(t) {
+    return String(t)
+      .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, "")
+      .replace(/[*_#`>|~]+/g, "")
+      .replace(/\s+/g, " ").trim();
+  }
+  function chunks(t) {
+    const out = [];
+    t.split(/(?<=[.!?…]["'”’)]*)\s+/).forEach((x) => {
+      x = x.trim(); if (!x) return;
+      const last = out[out.length - 1];
+      if (last && last.length + x.length < 160) out[out.length - 1] = last + " " + x; else out.push(x);
+    });
+    return out.length ? out : [t];
+  }
   function speak(text, opts = {}) {
+    text = text && clean(text);
     if (!synth || !text) return;
     if (synth) synth.cancel();
     if (curBtn) curBtn.classList.remove("playing");
     hold();
-    const u = utter(text, opts);
     if (opts.btn) { curBtn = opts.btn; curBtn.classList.add("playing"); }
-    u.onend = u.onerror = () => { if (opts.btn) opts.btn.classList.remove("playing"); if (curBtn === opts.btn) curBtn = null; release(); opts.onend && opts.onend(); };
-    synth.speak(u);
+    let done = false;
+    const finish = () => { if (done) return; done = true; if (opts.btn) opts.btn.classList.remove("playing"); if (curBtn === opts.btn) curBtn = null; release(); opts.onend && opts.onend(); };
+    const parts = chunks(text);
+    parts.forEach((t, i) => {
+      const u = utter(t, opts);
+      if (i === parts.length - 1) u.onend = finish;
+      u.onerror = () => finish();
+      synth.speak(u);
+    });
   }
 
   /* ---------- 말하기 ---------- */
@@ -120,6 +145,7 @@ window.Speech = (function () {
     prime: () => { if (mode === "both" && isIOS) { hold(); release(); } },
     setMode: (m) => (mode = m === "mix" ? "mix" : "both"), getMode: () => mode,
     voices: () => voices, quality, current: () => pick(),
+    natural: () => { const v = pick(); return !!v && score(v) >= 45; }, _chunks: (t) => chunks(clean(t)),
     setRate: (r) => (rate = r), setVoice: (n) => (voiceName = n || ""),
     setAccent: (a) => (accent = a || "en-US"), getAccent: () => accent,
   };

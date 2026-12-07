@@ -928,7 +928,9 @@
       </div>
       <div class="pill-group lvl-pills" id="lv">${[["daily", "Daily"], ["deep", "Deep"], ["academic", "Academic"]].map(([k, l]) => `<button data-l="${k}" class="${k === lv ? "on" : ""}">${l}</button>`).join("")}<span class="small muted" style="align-self:center;margin-left:4px">AI 말투 수준</span></div>
       ${sc.id === "free" ? `<details class="role-help" ${c.ui.length <= 1 ? "open" : ""}><summary>🎭 역할극 하는 법</summary><div class="small">첫 문장에서 역할을 정해 주면 그 캐릭터로 대화해요.<br/>예) <i>“너는 뉴욕 갤러리의 깐깐한 큐레이터고, 나는 작품을 팔러 온 작가야”</i><br/>예) <i>“You're my landlord in London and I'm complaining about the heating.”</i><br/>끝내려면 “역할극 그만” 또는 “let's stop the role-play”.</div></details>` : ""}
+      ${Speech.isApple && S.settings.autoSpeak && !S.settings.voiceTipOff && !Speech.natural() ? `<div class="notice voice-tip"><span>🍎 아이폰·아이패드의 <b>무료 고품질 목소리</b>를 받으면 훨씬 자연스럽게 읽어 줘요. <a href="#/settings" style="text-decoration:underline">받는 법 보기</a></span><button class="link-btn" id="vtOff">닫기</button></div>` : ""}
       <div class="chat-wrap" id="cw"></div>`;
+    if ($("#vtOff")) $("#vtOff").onclick = () => { S.settings.voiceTipOff = true; save(); $(".voice-tip").remove(); };
     const roleT = $("#roleT");
     const setRole = (r) => { c.role = r || ""; roleT.textContent = sc.id !== "free" ? `${sc.title} 역할극` : c.role ? `🎭 ${c.role}` : "Dee와 자유 대화"; };
     setRole(c.role);
@@ -1539,18 +1541,21 @@
       ${back("#/write", "Writing")}
       <div class="seg seg3">${Object.entries(TT).map(([k, v]) => `<a href="#/write/toefl/${k}" class="${k === type ? "on" : ""}">${v.icon} ${v.ko}</a>`).join("")}</div>
       <div class="page-head" style="margin-top:6px"><h1>${T.name}</h1><p>${T.min}분 · 목표 ${T.words}단어 이상 · TOEFL 0~5점 기준으로 채점해요</p></div>
+      <div class="tf-split"><div class="tf-l">
       <div class="card tf-task" id="task">${taskHtml(type, task)}</div>
       <div class="row" style="margin:10px 0;flex-wrap:wrap">
         <button class="tog" id="other">🔀 다른 주제</button>
         <select class="tog" id="aiCat">${CATS.map((c) => `<option value="${c.id}" ${c.id === task.cat ? "selected" : ""}>${c.icon} ${esc(c.ko)}</option>`).join("")}</select>
         <button class="tog" id="aiNew">✨ 이 분야로 새 주제</button>
       </div>
+      </div><div class="tf-r">
       <div class="card stack">
         <div class="row-between"><span class="row" style="gap:8px"><button class="tog" id="tBtn">▶ Start</button><span class="timer" id="timer">⏱ ${T.min}:00</span></span><span class="small muted" id="wc">0 / ${T.words} words</span></div>
         <textarea class="input write-area" id="wa" rows="${type === "independent" ? 14 : 9}" placeholder="${type === "email" ? "Dear …," : "Write your response here…"}"></textarea>
         <div class="row-between"><button class="link-btn" id="clear">지우기</button><button class="btn btn-sm" id="check">채점·첨삭 받기</button></div>
       </div>
-      <div id="result"></div>`;
+      <div id="result"></div>
+      </div></div>`;
     const ta = $("#wa");
     ta.value = localStorage.getItem(draftKey) || "";
     const wc = () => { const n = ta.value.split(/\s+/).filter(Boolean).length; $("#wc").textContent = `${n} / ${T.words} words`; $("#wc").style.color = n >= T.words ? "var(--mint)" : ""; };

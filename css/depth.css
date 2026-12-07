@@ -112,13 +112,7 @@
 .sidepanel.open { pointer-events: auto; }
 .sidepanel.open .sp-backdrop { opacity: 1; }
 .sidepanel.open .sp-inner { transform: none; }
-@media (min-width: 1180px) {
-  .sp-backdrop { display: none; }
-  .sidepanel { pointer-events: none; left: auto; width: min(460px, 94vw); }
-  .sidepanel.open { pointer-events: auto; }
-  body.panel-open .app { transform: translateX(-200px); transition: transform .28s var(--ease); }
-  .app { transition: transform .28s var(--ease); }
-}
+
 .sp-head { display: flex; align-items: center; gap: 6px; padding: 12px 12px 10px 14px; border-bottom: 1px solid var(--line); background: #fff; }
 .sp-tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; scrollbar-width: none; }
 .sp-tabs button { flex: none; font-size: 13px; font-weight: 700; padding: 7px 11px; border-radius: 999px; color: var(--ink-2); }
@@ -376,3 +370,93 @@
 .snd-modes button { text-align: left; display: flex; flex-direction: column; gap: 3px; padding: 11px 13px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); }
 .snd-modes button span { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
 .snd-modes button.on { border-color: var(--ink); background: var(--bg-soft); box-shadow: inset 0 0 0 1px var(--ink); }
+
+
+/* =========================================================
+   iPad · 큰 화면
+   - 768px 이상: 아래 탭바 → 왼쪽 아이콘 사이드바, 내용 넓게
+   - 1024px 이상(가로): 사이드바에 글자까지, 2단 레이아웃, 문장 분석 패널을 옆에 붙여요
+   ========================================================= */
+@media (min-width: 768px) {
+  :root { --tabbar-h: 0px; --rail: 88px; }
+  .app { max-width: none; padding-left: var(--rail); }
+  .topbar { padding: 16px 32px; }
+  .tabbar {
+    left: 0; top: 0; bottom: 0; transform: none; width: var(--rail); height: auto;
+    display: flex; flex-direction: column; justify-content: flex-start; gap: 6px;
+    padding: 76px 10px env(safe-area-inset-bottom); border-top: 0; border-right: 1px solid var(--line);
+    background: rgba(255, 255, 255, .7); backdrop-filter: blur(12px);
+  }
+  .tabbar a { height: 66px; flex: none; border-radius: 14px; font-size: 11.5px; }
+  .tabbar a.active { background: var(--bg-soft); }
+  .tabbar .tab-ico svg { width: 24px; height: 24px; }
+  .view { max-width: 880px; margin: 0 auto; padding: 14px 36px 56px; }
+  .page-head h1 { font-size: 34px; }
+
+  /* 홈·분야 */
+  .cat-grid { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .art-list { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat-row { gap: 12px; }
+
+  /* 읽기: 읽기 편한 너비와 큰 글씨 */
+  body[data-page="read"] .view { max-width: 760px; }
+  .r-body { font-size: 21px; line-height: 1.8; }
+  .r-toolbar { top: 66px; }
+  .sp-inner { width: min(480px, 62vw); }
+
+  /* 채팅 */
+  body[data-page="chat"] .view { max-width: 780px; }
+  .msg { max-width: 72%; }
+
+  /* 단어 */
+  .word-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .vocab-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* 쓰기 */
+  .tf-types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tf-type { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .tf-type .ic-arrow { display: none; }
+  .cand-list { display: grid; grid-template-columns: 1fr 1fr; }
+  .write-area { font-size: 17px; line-height: 1.65; }
+  .up-card { columns: 2; column-gap: 28px; }
+  .up-item { break-inside: avoid; }
+  .up-item:nth-child(2) { border-top: 0; }
+
+  /* 설정 */
+  body[data-page="settings"] .view { max-width: 720px; }
+
+  /* 터치 대상 크게 (손가락·펜슬) */
+  .mini-btn, .tog { min-height: 34px; }
+  .w { padding: 1px 0; }
+}
+
+@media (min-width: 1024px) {
+  :root { --rail: 208px; }
+  .tabbar { padding: 84px 14px env(safe-area-inset-bottom); gap: 4px; }
+  .tabbar a { flex-direction: row; justify-content: flex-start; gap: 12px; height: 50px; padding: 0 16px; font-size: 15px; }
+  .view { max-width: 1080px; padding: 16px 44px 64px; }
+  .cat-grid { grid-template-columns: repeat(4, 1fr); }
+
+  /* 쓰기: 주제는 왼쪽에 붙여 두고, 오른쪽에서 써요 */
+  body[data-page="write"] .view { max-width: 1180px; }
+  .tf-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 22px; align-items: start; }
+  .tf-l { position: sticky; top: 84px; max-height: calc(100dvh - 100px); overflow-y: auto; padding-right: 4px; }
+  .tf-r .write-area { min-height: 46vh; }
+  #daily { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; align-items: stretch; }
+  #daily .today-topic { grid-row: span 2; margin: 0; display: flex; flex-direction: column; justify-content: center; }
+  #daily .cand-list { grid-template-columns: 1fr; margin: 0; }
+  #daily .daily-foot { grid-column: 2; }
+
+  /* 읽기 + 문장 분석 패널을 나란히 */
+  .sp-backdrop { display: none; }
+  .sidepanel { left: auto; width: 440px; }
+  .sp-inner { width: 440px; }
+  .app { transition: padding-right .28s var(--ease); }
+  body.panel-open .app { padding-right: 440px; }
+
+  /* 채팅·단어 */
+  body[data-page="chat"] .view { max-width: 860px; }
+  .word-list { grid-template-columns: repeat(3, 1fr); }
+  .vocab-cats { grid-template-columns: repeat(3, 1fr); }
+}
+.view:focus, .view:focus-visible { outline: none; }
