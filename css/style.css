@@ -32,6 +32,7 @@
   --shadow-press: none;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --tabbar-h: 64px;
+  --sab: env(safe-area-inset-bottom, 0px); /* 아이폰 홈 막대 공간 */
 }
 
 * { box-sizing: border-box; }
@@ -70,7 +71,7 @@ p { margin: 0; }
 .icon-btn:hover { background: var(--bg-soft); }
 
 /* ---------- main view ---------- */
-.view { padding: 6px 18px calc(var(--tabbar-h) + 28px); outline: none; animation: fadeUp .35s var(--ease); }
+.view { padding: 6px 18px calc(var(--tabbar-h) + var(--sab) + 28px); outline: none; animation: fadeUp .35s var(--ease); }
 @keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ---------- tab bar ---------- */
@@ -78,7 +79,7 @@ p { margin: 0; }
   position: fixed; left: 50%; bottom: 0; transform: translateX(-50%);
   width: min(600px, 100%); z-index: 30;
   display: grid; grid-template-columns: repeat(5, 1fr);
-  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  height: calc(var(--tabbar-h) + var(--sab));
   padding: 6px 8px env(safe-area-inset-bottom);
   background: rgba(255, 255, 255, .94);
   backdrop-filter: blur(12px);
@@ -257,7 +258,7 @@ p { margin: 0; }
 .chat-head .t { font-weight: 800; }
 .chat-head .s { font-size: 12.5px; color: var(--muted); }
 .chat-log { flex: 1; display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
-.chat-input { position: sticky; bottom: calc(var(--tabbar-h) + 8px); background: rgba(255, 250, 242, .94); backdrop-filter: blur(8px); padding: 8px 0 4px; }
+.chat-input { position: sticky; bottom: calc(var(--tabbar-h) + var(--sab) + 8px); background: rgba(255, 250, 242, .94); backdrop-filter: blur(8px); padding: 8px 0 4px; }
 .fix-card { align-self: flex-end; max-width: 92%; background: #fff; border: 2px solid var(--sun); border-radius: 18px; padding: 12px 14px; font-size: 14px; box-shadow: var(--shadow); animation: fadeUp .3s var(--ease); }
 .fix-card .fix-title { font-weight: 800; color: #A86A00; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
 .fix-card .fixed { font-size: 16px; font-weight: 800; color: var(--ink); display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }

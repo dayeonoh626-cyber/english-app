@@ -23,6 +23,7 @@ Verbatim user messages: `docs/REQUESTS.md`. This file records what was built for
     - Note: the local server on port 8765 left over from an older session served the retired english-app folder; tests were rerun on port 8777 from this repo.
 14. **2026-12-08 Sound toggle in the top bar** (sw v12). The user wanted silent-switch control of "silent-proof vs mix with YouTube"; a web app cannot read the switch, so a 🔊/🎧 button next to Settings (Apple devices only) flips `soundMode` from any tab, with a toast explaining the trade-off. Settings › 소리 uses the same `setSoundMode()`. The "N일 연속" chip was removed from the top bar (streak still shows in 내 학습 데이터).
 15. **2026-12-08 Silent mode, round 2 + fixed tab bar** (sw v13). The user reported word/example audio still muted in silent mode on the iPhone. Changes based on other projects' iOS fixes: the silent clip is now a generated 0.5 s 16-bit 44.1 kHz WAV (was 0.1 s 8-bit); the first-tap primer moved from `pointerdown` (not a user activation on iOS) to `touchend`/`click` and also unlocks the clip; `speak()` never calls `cancel()` and `speak()` in the same tick (90 ms gap when something was playing), waits for the clip's `play()` (shared `holdP`) and re-asserts `playback` right before speaking. Tab bar: `overscroll-behavior-y: none` on html/body stops the iOS rubber-band bounce that dragged the fixed bar. Still unconfirmed on a real iPhone.
+16. **2026-12-08 Bottom boxes cut off** (sw v14). The tab bar is `--tabbar-h + safe-area` tall but `.view` bottom padding ignored the safe area, so on an iPhone with a home bar the last box sat behind the bar; the rubber-band bounce used to hide this until v13 turned it off. New `--sab` var (= `env(safe-area-inset-bottom)`) is added to `.view` padding, `.chat-input` sticky offset and the tab bar height. Checked 21 routes with `--sab` 0 and 34 px.
 
 ## Decisions worth keeping
 - No build step, no framework: the app must stay editable and deployable with git push alone.
@@ -34,6 +35,7 @@ Verbatim user messages: `docs/REQUESTS.md`. This file records what was built for
 - Settings intentionally has no AI model picker.
 
 ## Known issues / fixed bugs (do not regress)
+- Last box hidden behind the tab bar on iPhones with a home bar → `.view` bottom padding must include `var(--sab)`.
 - Phone home stats overflowed → `.stat {min-width: 0}`.
 - Dark frame around the view on iPad → `.view:focus-visible {outline: none}`.
 - Sentence chunker split "1.5" → split only on punctuation followed by whitespace.
