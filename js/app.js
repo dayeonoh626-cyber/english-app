@@ -22,6 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
+  const APP_VERSION = "v15"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }
@@ -1806,7 +1807,13 @@
           <button class="link-btn danger" id="resetAll">🗑 모든 기록 지우기</button>
         </div>
       </div>
-      <p class="center small muted" style="margin-top:20px">Mongle · 로그인하면 기록이 기기끼리 자동으로 맞춰져요.</p>`;
+      <div class="section-title">🔧 진단</div>
+      <div class="card stack">
+        <p class="small muted" style="margin:0">소리나 화면이 이상하면 무음 스위치를 켠 채로 아래 버튼을 누르고, 나온 결과를 캡처해서 보내 주세요.</p>
+        <button class="btn btn-ghost btn-sm" id="diagBtn">🔊 소리·화면 진단하기</button>
+        <pre class="diag-out hidden" id="diagOut"></pre>
+      </div>
+      <p class="center small muted" style="margin-top:20px">Mongle ${APP_VERSION} · 로그인하면 기록이 기기끼리 자동으로 맞춰져요.</p>`;
     bindAccount();
     $$("#acc button").forEach((b) => (b.onclick = () => { st.accent = b.dataset.a; st.voice = ""; Speech.setAccent(st.accent); Speech.setVoice(""); save(); route(); }));
     $("#rate").oninput = (e) => { st.rate = +e.target.value; $("#rv").textContent = st.rate.toFixed(2) + "x"; Speech.setRate(st.rate); save(); };
@@ -1818,6 +1825,27 @@
     fill();
     if (window.speechSynthesis) { speechSynthesis.addEventListener("voiceschanged", fill); onCleanup(() => speechSynthesis.removeEventListener("voiceschanged", fill)); }
     $("#voice").onchange = (e) => { st.voice = e.target.value; Speech.setVoice(st.voice); save(); };
+    $("#diagBtn").onclick = (e) => {
+      const out = $("#diagOut"); out.classList.remove("hidden"); out.textContent = "읽는 중… (2초)";
+      Speech.speak("Testing, one two three.", { btn: e.currentTarget });
+      setTimeout(() => {
+        const d = Speech.diag(), probe = document.createElement("div");
+        probe.style.cssText = "position:fixed;bottom:0;height:env(safe-area-inset-bottom);width:1px;visibility:hidden"; document.body.appendChild(probe);
+        const sab = probe.getBoundingClientRect().height; probe.remove();
+        const tb = $(".tabbar").getBoundingClientRect(), vs = getComputedStyle(view);
+        out.textContent = [
+          `Mongle ${APP_VERSION} · ${new Date().toLocaleString("ko-KR")}`,
+          `기기: ${d.isIOS ? "iPhone/iPad" : "기타"} · 홈 화면 앱: ${navigator.standalone ? "예" : "아니요(사파리)"}`,
+          `소리 모드: ${d.mode === "mix" ? "🎧 겹쳐 듣기" : "🔊 무음에서도"} · audioSession: ${d.audioSession}`,
+          `목소리: ${d.voice}`,
+          "— 소리 기록 —", ...d.log.slice(-12),
+          "— 화면 —",
+          `창 높이 ${innerHeight} · 홈 막대 ${Math.round(sab)}px · 탭바 ${Math.round(tb.top)}~${Math.round(tb.bottom)}`,
+          `본문 아래 여백 ${vs.paddingBottom} · 문서 높이 ${document.documentElement.scrollHeight}`,
+          `UA: ${navigator.userAgent.replace(/^Mozilla\/5.0 /, "").slice(0, 90)}`,
+        ].join("\n");
+      }, 2000);
+    };
     $("#test").onclick = (e) => Speech.speak("The crux of the matter is who actually benefits from the policy.", { btn: e.currentTarget });
     $("#auto").onchange = (e) => { st.autoSpeak = e.target.checked; save(); };
     $$("#sndMode button").forEach((b) => (b.onclick = () => setSoundMode(b.dataset.m)));

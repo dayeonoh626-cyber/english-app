@@ -22,7 +22,10 @@ window.Speech = (function () {
   //  - "mix" : 유튜브·음악 위에 겹쳐 들려요(끊지 않음). 대신 무음 스위치를 켜면 안 들려요
   let mode = "both", silentEl = null, holding = false, holdP = null, releaseT = null;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  function setSession(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) {} }
+  // 진단용 기록 (설정 › 진단에서 보여줘요)
+  const dlog = [], t0 = Date.now();
+  const note = (m) => { dlog.push(((Date.now() - t0) / 1000).toFixed(2) + "s " + m); if (dlog.length > 40) dlog.shift(); };
+  function setSession(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) { navigator.audioSession.type = t; note("session→" + t + " (now " + navigator.audioSession.type + ")"); } } catch (e) { note("session error " + e.name); } }
   function silent() {
     if (!silentEl) { silentEl = new Audio(silentUrl()); silentEl.loop = true; silentEl.preload = "auto"; silentEl.setAttribute("playsinline", ""); silentEl.setAttribute("x-webkit-airplay", "deny"); }
     return silentEl;
@@ -42,8 +45,9 @@ window.Speech = (function () {
       const ok = () => { clearTimeout(t); setTimeout(res, 60); };
       try {
         const p = el.play(); // 터치 안에서 바로 불러야 해요
-        if (p && p.then) p.then(ok, () => { holding = false; holdP = null; clearTimeout(t); res(); }); else ok();
-      } catch (e) { holding = false; clearTimeout(t); res(); }
+        note("clip.play()");
+        if (p && p.then) p.then(() => { note("clip playing"); ok(); }, (err) => { note("clip FAILED " + (err && err.name)); holding = false; holdP = null; clearTimeout(t); res(); }); else ok();
+      } catch (e) { note("clip threw " + e.name); holding = false; clearTimeout(t); res(); }
     }));
   }
   // 다 읽은 뒤: 오디오를 놓아서 다른 앱 소리가 돌아오게 해요
@@ -137,10 +141,12 @@ window.Speech = (function () {
     ready.then(() => {
       if (my !== seq) return; // 기다리는 사이에 멈추거나 다른 걸 읽기 시작했어요
       if (mode === "both") setSession("playback");
+      note("speak (clip " + (silentEl ? (silentEl.paused ? "paused" : "playing") : "none") + ", session " + (navigator.audioSession ? navigator.audioSession.type : "n/a") + ")");
       parts.forEach((t, i) => {
         const u = utter(t, opts);
-        if (i === parts.length - 1) u.onend = finish;
-        u.onerror = () => finish();
+        if (i === 0) u.onstart = () => note("speech started");
+        if (i === parts.length - 1) u.onend = () => { note("speech ended"); finish(); };
+        u.onerror = (e) => { note("speech error " + (e && e.error)); finish(); };
         synth.speak(u);
       });
     });
@@ -168,6 +174,7 @@ window.Speech = (function () {
   }
 
   return {
+    diag: () => ({ log: dlog.slice(), mode, isIOS, audioSession: navigator.audioSession ? navigator.audioSession.type : "없음(iOS 17 미만?)", voice: (pick() || {}).name || "" }),
     speak, stop, listen, utter, sttSupported: !!SR, isApple, isIOS,
     // 터치 순간에 한 번 오디오 권한을 받아 둬요 (나중에 자동으로 읽을 때 쓰려고)
     prime: () => { if (mode === "both" && isIOS) { hold(); release(); } },
