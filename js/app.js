@@ -80,6 +80,7 @@
   function updateStreak() { $("#streakChip").textContent = streakNow() + "일 연속"; }
 
   if (!S.settings.autoSpeak2) { S.settings.autoSpeak = true; S.settings.autoSpeak2 = true; }
+  if (!S.settings.snd2) { S.settings.soundMode = "both"; S.settings.snd2 = true; } // 기본: 무음 모드에서도 들리게
   Speech.setRate(S.settings.rate); Speech.setVoice(S.settings.voice); Speech.setAccent(S.settings.accent); Speech.setMode(S.settings.soundMode);
 
   /* ================= small UI ================= */
@@ -382,6 +383,7 @@
         <div class="r-meta">${lvlTag(a.level)} <span>${esc(a.genre || LEVELS[a.level].en)}</span> · <span>${wordCount(a)} words</span>${a.source === "ai" ? ` · <span title="AI가 쓴 학습용 글이에요. 수치·연구는 실제가 아닐 수 있어요">AI 작성</span>` : ""}</div>
         <h1 class="r-title">${sentenceHtml(a.title, -1, [])}</h1>
         ${a.subtitle ? `<p class="r-sub">${sentenceHtml(a.subtitle, -2, [])}</p>` : ""}
+        ${a.focus ? `<a class="focus-banner" href="#/vocab/word/${esc(a.cat || "-")}/${encodeURIComponent(a.focus.word)}">🎯 핵심 단어 <b>${esc(a.focus.word)}</b>${a.focus.ko ? `<span>${esc(a.focus.ko)}</span>` : ""}</a>` : ""}
         <div class="r-toolbar">
           <button class="tog ${S.settings.showKo ? "on" : ""}" id="tKo">문장별 번역</button>
           <button class="tog ${S.settings.showKw ? "on" : ""}" id="tKw">핵심 어휘 표시</button>
@@ -399,7 +401,7 @@
           <a class="after-card" href="#/read/${id}/summary"><span>📝</span><b>영어로 요약하기</b><small>AI 첨삭 + 모범 요약</small></a>
           <a class="after-card" href="#/read/${id}/opinion"><span>💭</span><b>내 의견 쓰기</b><small>첨삭 + AI 반론</small></a>
         </div>
-        <a class="btn btn-block discuss-btn" href="#/read/${id}/discuss">🗣️ Deep Discussion — 이 글로 AI와 토론하기</a>
+        <a class="btn btn-block discuss-btn" href="#/read/${id}/discuss">${a.focus ? `🗣️ ‘${esc(a.focus.word)}’ 써 보며 AI와 토론하기` : "🗣️ Deep Discussion — 이 글로 AI와 토론하기"}</a>
         <div class="row" style="margin-top:14px;justify-content:center;gap:16px">
           <button class="link-btn" id="markRead">${S.read[id] ? "✓ 읽음으로 표시됨" : "읽음으로 표시"}</button>
           <button class="link-btn danger" id="delArt">이 자료 삭제</button>
@@ -873,7 +875,7 @@
     if (!a) return home();
     const an = S.analysis[id];
     if (!S.discuss[id]) {
-      const g = { reply: `Let's dig into “${a.title}”. Before we get into the details — in your own words, what is the author really arguing here, and are you convinced?`, reply_ko: `“${a.title}”에 대해 깊이 이야기해 봐요. 세부 내용에 들어가기 전에, 저자가 진짜 주장하는 게 뭐라고 생각하는지 당신의 말로 설명해 주시겠어요? 그리고 설득됐나요?` };
+      const g = a.focus ? { reply: `Let's dig into “${a.title}”. This piece is built around the term “${a.focus.word}”. In your own words — and try to use “${a.focus.word}” yourself — what is the author really arguing, and are you convinced?`, reply_ko: `“${a.title}”에 대해 이야기해 봐요. 이 글의 핵심 단어는 “${a.focus.word}”${a.focus.ko ? `(${a.focus.ko})` : ""}예요. 저자의 주장이 뭔지 당신의 말로 설명해 주세요. “${a.focus.word}”를 직접 넣어서요. 그리고 설득됐나요?` } : { reply: `Let's dig into “${a.title}”. Before we get into the details — in your own words, what is the author really arguing here, and are you convinced?`, reply_ko: `“${a.title}”에 대해 깊이 이야기해 봐요. 세부 내용에 들어가기 전에, 저자가 진짜 주장하는 게 뭐라고 생각하는지 당신의 말로 설명해 주시겠어요? 그리고 설득됐나요?` };
       S.discuss[id] = { history: [AI.userEntry("[START]"), AI.modelEntry(Object.assign({ has_errors: false, corrected: "", corrections: [], upgrade: "", upgrade_note: "", tip: "", role: "" }, g))], ui: [{ kind: "bot", en: g.reply, ko: g.reply_ko }] };
       save();
     }
@@ -887,7 +889,7 @@
     mountChat({
       root: $("#cw"), c,
       who: () => "Discussion partner",
-      send: (history) => AI.discuss({ history, article: { title: a.title, genre: a.genre, text: textOf(a) } }),
+      send: (history) => AI.discuss({ history, article: { title: a.title, genre: a.genre, text: textOf(a), focus: a.focus } }),
       suggestions: c.ui.length < 3 && an ? an.questions.slice(0, 3) : null,
     });
   }
@@ -954,6 +956,58 @@
   }
 
   /* ================= VOCAB ================= */
+  /* ================= 단어 하나로 글 읽고 토론하기 ================= */
+  async function wordFocusView(cat, word) {
+    const c = catById(cat), k = word.toLowerCase();
+    let v = S.saved[k];
+    if (!v && c) { try { const { list } = await loadVocab(c.id); v = list.find((x) => x.word.toLowerCase() === k); } catch (e) {} }
+    if (location.hash.indexOf("#/vocab/word/") !== 0) return;
+    v = v || { word, pos: "", ko: "" };
+    const lv = +(sessionStorage.getItem("depth-lv-word") || 2);
+    const mine = Object.values(S.articles).filter((a) => a && a.focus && a.focus.word.toLowerCase() === k).sort((x, y) => y.created - x.created);
+    view.innerHTML = `
+      ${back(c ? "#/vocab/cat/" + c.id : "#/vocab", c ? c.ko + " 단어" : "Vocab")}
+      <div class="page-head"><h1>📰 단어로 읽고 토론하기</h1><p>이 단어가 핵심인 글을 AI가 써 줘요. 다 읽고 나면 이 단어를 직접 써 보며 토론해요.</p></div>
+      <div class="card focus-word">
+        <div class="wr-top"><b>${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span><span style="flex:1"></span>${sayBtn(v.word, "sm")}</div>
+        ${v.ko ? `<div class="wr-ko">${esc(v.ko)}</div>` : ""}
+        ${v.example ? `<div class="wr-ex">${esc(v.example)}</div>` : ""}
+        ${c ? `<div class="wr-cat">${c.icon} ${esc(c.ko)}</div>` : ""}
+      </div>
+      <div class="card stack" style="margin-top:12px">
+        <b>글 수준</b>
+        <div class="level-list" id="lvList">
+          ${[1, 2, 3, 4, 5].map((n) => `<button data-lv="${n}" class="${n === lv ? "on" : ""}">${lvlTag(n)}<span><b>${LEVELS[n].name}</b><span class="small muted">${esc(AI.LEVEL_SPEC[n].words)} words</span></span></button>`).join("")}
+        </div>
+        <input class="input" id="topic" placeholder="(선택) 원하는 관점 — 예: 한국 사례, 윤리 문제, 최신 연구…" />
+        <button class="btn btn-block" id="gen">✨ ‘${esc(v.word)}’ 중심의 글 만들기</button>
+        <div id="genOut"></div>
+      </div>
+      ${mine.length ? `<div class="section-title">이 단어로 만든 글 <small>${mine.length}편</small></div>
+      <div class="art-list">${mine.map((a) => articleCard(a) + `<a class="link-btn" style="display:block;margin:-2px 4px 10px" href="#/read/${a.id}/discuss">🗣️ 이 글로 토론하기</a>`).join("")}</div>` : ""}`;
+    let level = lv;
+    $$("#lvList button").forEach((b) => (b.onclick = () => {
+      level = +b.dataset.lv; sessionStorage.setItem("depth-lv-word", level);
+      $$("#lvList button").forEach((x) => x.classList.toggle("on", x === b));
+    }));
+    $("#gen").onclick = async () => {
+      const btn = $("#gen"), out = $("#genOut");
+      btn.disabled = true;
+      out.innerHTML = loading("AI가 글을 쓰고 번역하는 중… (보통 15~40초)");
+      const stop = ticking(out, "AI가 글을 쓰고 번역하는 중…");
+      try {
+        const focus = { word: v.word, ko: v.ko || "" };
+        const data = await AI.generateArticle({ category: c ? c.en : "General academic English", level, topic: $("#topic").value.trim(), focus, avoid: mine.map((a) => a.title) });
+        const a = articleFromAI(data, { cat: c ? c.id : "", level, source: "ai", focus });
+        if (!a.paragraphs.length) throw new Error("글이 비어 있어요. 다시 시도해 주세요.");
+        S.articles[a.id] = a; save();
+        location.hash = "#/read/" + a.id;
+      } catch (err) {
+        out.innerHTML = `<div class="notice warn">${esc(err.message)}</div>`;
+      } finally { stop(); btn.disabled = false; }
+    };
+  }
+
   // 분야별 단어 파일(js/data/vocab/<id>.json)은 그 분야를 열 때만 불러와요
   const vocabCache = {};
   async function loadVocab(id) {
@@ -991,6 +1045,7 @@
     if (sub === "saved") return savedView();
     if (sub === "review") return reviewView(arg);
     if (sub === "cat") return vocabCat(arg, arg2);
+    if (sub === "word") return wordFocusView(arg, arg2 || "");
     if (sub === "quiz") return arg ? quizSetup(arg) : quizHome();
     const total = CATS.reduce((n, c) => n + vocabCount(c), 0);
     view.innerHTML = `
@@ -1084,7 +1139,7 @@
     const k = v.word.toLowerCase();
     const c = showCat && catById(v.cat);
     return `<div class="wr" data-k="${esc(k)}">
-      <div class="wr-top"><b>${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span>${mastered(v.word) ? `<span class="mst" title="문제에서 익힌 단어">✓</span>` : ""}<span style="flex:1"></span>${sayBtn(v.word, "sm")}<button class="star ${S.saved[k] ? "on" : ""}" aria-label="저장">${S.saved[k] ? "★" : "☆"}</button></div>
+      <div class="wr-top"><b>${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span>${mastered(v.word) ? `<span class="mst" title="문제에서 익힌 단어">✓</span>` : ""}<span style="flex:1"></span><a class="wr-go" href="#/vocab/word/${esc(v.cat || "-")}/${encodeURIComponent(v.word)}" title="이 단어로 글 읽고 토론하기">📰 글·토론</a>${sayBtn(v.word, "sm")}<button class="star ${S.saved[k] ? "on" : ""}" aria-label="저장">${S.saved[k] ? "★" : "☆"}</button></div>
       <div class="wr-ko">${esc(v.ko)}</div>
       ${v.example ? `<div class="wr-ex">${esc(v.example)} <button class="mini-btn" data-say="${esc(v.example)}">🔊</button></div>` : ""}
       ${v.example_ko ? `<div class="wr-exko">${esc(v.example_ko)}</div>` : ""}
@@ -1709,16 +1764,24 @@
           <p class="small muted" style="margin:6px 2px 0">아이폰에서는 웹앱이 '무음 모드 무시'와 '다른 앱과 동시 재생'을 한꺼번에 할 수 없어서 둘 중 하나를 골라야 해요. 유튜브가 자동으로 다시 재생되지 않으면 ▶ 한 번만 눌러 주세요.</p></div>` : ""}
       </div>
       <div class="section-title">💾 내 학습 데이터</div>
-      <div class="card stack">
-        <p class="small muted" style="margin:0">지금까지 공부한 기록이에요. 이 기기 브라우저에 저장돼 있고, 로그인하면 다른 기기와도 맞춰져요. 백업 파일로 따로 보관할 수도 있어요.</p>
-        <div class="row-between"><span>읽기 자료</span><b>${Object.values(S.articles).filter(Boolean).length}편</b></div>
-        <div class="row-between"><span>저장 단어 / 표현 노트</span><b>${Object.keys(S.saved).length} / ${S.notes.length}</b></div>
-        <div class="row-between"><span>사용 중인 저장 공간</span><b>${(JSON.stringify(S).length / 1024).toFixed(0)} KB / 약 5,000 KB</b></div>
-        <div class="grid-2"><button class="btn btn-ghost btn-sm" id="exp">백업 내보내기</button><label class="btn btn-ghost btn-sm" style="cursor:pointer">백업 불러오기<input type="file" id="imp" accept=".json" hidden /></label></div>
-        <button class="btn btn-ghost btn-sm" id="clearCache">단어·문장 분석 캐시 비우기</button>
-        <button class="btn btn-ghost btn-sm" id="resetAll" style="color:var(--berry)">모든 기록 지우기</button>
+      <div class="card data-card">
+        <p class="small muted" style="margin:0 0 12px">지금까지 공부한 기록이에요. 이 기기에 저장되고, 로그인하면 다른 기기와 자동으로 맞춰져요.</p>
+        <div class="data-stats">
+          ${[["📖", Object.values(S.articles).filter(Boolean).length, "읽기 자료"], ["⭐", Object.keys(S.saved).length, "저장 단어"], ["📝", S.notes.length, "표현 노트"],
+             ["✍️", S.writings.length, "첨삭 기록"], ["💬", Object.keys(S.discuss || {}).length, "토론"], ["🔥", streakNow(), "연속 학습일"]]
+            .map(([i, n, l]) => `<div class="data-stat"><span class="ds-ico">${i}</span><b>${n}</b><span>${l}</span></div>`).join("")}
+        </div>
+        ${(() => { const kb = JSON.stringify(S).length / 1024, pct = Math.min(100, kb / 50); return `<div class="data-store">
+          <div class="row-between small"><span>저장 공간</span><span class="muted">${kb.toFixed(0)} KB / 약 5,000 KB</span></div>
+          <div class="data-bar"><i style="width:${Math.max(1.5, pct).toFixed(1)}%"></i></div></div>`; })()}
+        <div class="data-sub">백업 파일</div>
+        <div class="grid-2"><button class="btn btn-ghost btn-sm" id="exp">⬇️ 내보내기</button><label class="btn btn-ghost btn-sm" style="cursor:pointer">⬆️ 불러오기<input type="file" id="imp" accept=".json" hidden /></label></div>
+        <div class="data-danger">
+          <button class="link-btn" id="clearCache">🧹 단어·문장 분석 캐시 비우기</button>
+          <button class="link-btn danger" id="resetAll">🗑 모든 기록 지우기</button>
+        </div>
       </div>
-      <p class="center small muted" style="margin-top:20px">Mongle · 기록은 이 브라우저에만 저장돼요. 폰과 PC를 옮길 땐 백업 파일을 써요.</p>`;
+      <p class="center small muted" style="margin-top:20px">Mongle · 로그인하면 기록이 기기끼리 자동으로 맞춰져요.</p>`;
     bindAccount();
     $$("#acc button").forEach((b) => (b.onclick = () => { st.accent = b.dataset.a; st.voice = ""; Speech.setAccent(st.accent); Speech.setVoice(""); save(); route(); }));
     $("#rate").oninput = (e) => { st.rate = +e.target.value; $("#rv").textContent = st.rate.toFixed(2) + "x"; Speech.setRate(st.rate); save(); };

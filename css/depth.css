@@ -456,3 +456,25 @@
   .vocab-cats { grid-template-columns: repeat(3, 1fr); }
 }
 .view:focus, .view:focus-visible { outline: none; }
+
+/* 내 학습 데이터 */
+.data-card { padding: 16px; }
+.data-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.data-stat { display: flex; flex-direction: column; align-items: center; gap: 1px; background: var(--bg, #F6F5F1); border-radius: 12px; padding: 10px 4px 9px; min-width: 0; }
+.data-stat .ds-ico { font-size: 18px; line-height: 1.2; }
+.data-stat b { font-size: 20px; font-weight: 800; line-height: 1.25; }
+.data-stat span:last-child { font-size: 11.5px; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.data-store { margin-top: 14px; }
+.data-bar { height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; margin-top: 6px; }
+.data-bar i { display: block; height: 100%; border-radius: inherit; background: var(--ink); }
+.data-sub { font-size: 12.5px; font-weight: 700; color: var(--muted); margin: 16px 0 6px; }
+.data-danger { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 13px; }
+@media (min-width: 700px) { .data-stats { grid-template-columns: repeat(6, 1fr); } }
+
+/* 단어로 글 읽고 토론하기 */
+.wr-go { font-size: 12px; font-weight: 650; color: var(--ink-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; white-space: nowrap; background: #fff; }
+.wr-go:active { transform: scale(.96); }
+.focus-word .wr-top b { font-size: 22px; }
+.focus-banner { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 4px 0 10px; padding: 6px 12px; border-radius: 999px; background: var(--sky-soft); color: var(--ink); font-size: 13.5px; }
+.focus-banner b { font-family: var(--read); font-size: 15.5px; }
+.focus-banner span { color: var(--ink-2); font-size: 12.5px; }

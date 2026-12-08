@@ -5,7 +5,7 @@ with sync_playwright() as p:
   pg.add_init_script("navigator.audioSession={type:'auto'}; window.__types=[]; const d=Object.getOwnPropertyDescriptor; let t='auto'; Object.defineProperty(navigator.audioSession,'type',{get:()=>t,set:(v)=>{t=v;window.__types.push(v)}});")
   pg.goto("http://localhost:8765/#/settings"); pg.wait_for_timeout(800)
   print("on load:", pg.evaluate("window.__types"))
-  pg.click("#test"); pg.wait_for_timeout(300); print("speaking:", pg.evaluate("window.__types"))
+  pg.click("#test"); pg.wait_for_timeout(700); print("speaking:", pg.evaluate("window.__types"))
   print("speaking?", pg.evaluate("speechSynthesis.speaking")); pg.evaluate("speechSynthesis.cancel()"); pg.wait_for_timeout(1500); print("after:", pg.evaluate("window.__types"))
   pg.click("#sndMode button[data-m=mix]"); pg.evaluate("window.__types=[]"); pg.click("#test"); pg.wait_for_timeout(300); print("mix speaking:", pg.evaluate("window.__types"))
   pg.screenshot(path="shots2/snd.png",full_page=True); print(errs); b.close()

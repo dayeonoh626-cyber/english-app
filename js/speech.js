@@ -19,11 +19,23 @@ window.Speech = (function () {
     return silentEl;
   }
   // 말하기 직전: 무음 모드에서도 나오게 오디오를 잡아요
+  // 아이폰은 오디오가 실제로 재생되기 시작한 뒤에 말해야 무음 스위치를 무시해요 → 잡힐 때까지(최대 0.35초) 기다려요
   function hold() {
     clearTimeout(releaseT);
-    if (mode !== "both") { setSession("ambient"); return; }
+    if (mode !== "both") { setSession("ambient"); return Promise.resolve(); }
     setSession("playback");
-    if (isIOS && !holding) { holding = true; try { const p = silent().play(); if (p && p.catch) p.catch(() => { holding = false; }); } catch (e) { holding = false; } }
+    if (!isIOS) return Promise.resolve();
+    const el = silent();
+    if (holding && !el.paused) return Promise.resolve();
+    holding = true;
+    return new Promise((res) => {
+      const t = setTimeout(res, 350);
+      const ok = () => { clearTimeout(t); setTimeout(res, 60); };
+      try {
+        const p = el.play(); // 터치 안에서 바로 불러야 해요
+        if (p && p.then) p.then(ok, () => { holding = false; clearTimeout(t); res(); }); else ok();
+      } catch (e) { holding = false; clearTimeout(t); res(); }
+    });
   }
   // 다 읽은 뒤: 오디오를 놓아서 다른 앱 소리가 돌아오게 해요
   function release() {
@@ -74,8 +86,8 @@ window.Speech = (function () {
   const quality = (v) => (score(v) >= 45 ? "자연스러움 ★★★" : score(v) >= 20 ? "보통 ★★" : "기본 ★");
 
   /* ---------- 읽기 ---------- */
-  let curBtn = null;
-  function stop() { if (synth) synth.cancel(); if (curBtn) curBtn.classList.remove("playing"); curBtn = null; release(); }
+  let curBtn = null, seq = 0;
+  function stop() { seq++; if (synth) synth.cancel(); if (curBtn) curBtn.classList.remove("playing"); curBtn = null; release(); }
   function utter(text, opts = {}) {
     const u = new SpeechSynthesisUtterance(String(text));
     const v = pick();
@@ -105,16 +117,19 @@ window.Speech = (function () {
     if (!synth || !text) return;
     if (synth) synth.cancel();
     if (curBtn) curBtn.classList.remove("playing");
-    hold();
+    const my = ++seq, ready = hold();
     if (opts.btn) { curBtn = opts.btn; curBtn.classList.add("playing"); }
     let done = false;
     const finish = () => { if (done) return; done = true; if (opts.btn) opts.btn.classList.remove("playing"); if (curBtn === opts.btn) curBtn = null; release(); opts.onend && opts.onend(); };
     const parts = chunks(text);
-    parts.forEach((t, i) => {
-      const u = utter(t, opts);
-      if (i === parts.length - 1) u.onend = finish;
-      u.onerror = () => finish();
-      synth.speak(u);
+    ready.then(() => {
+      if (my !== seq) return; // 기다리는 사이에 멈추거나 다른 걸 읽기 시작했어요
+      parts.forEach((t, i) => {
+        const u = utter(t, opts);
+        if (i === parts.length - 1) u.onend = finish;
+        u.onerror = () => finish();
+        synth.speak(u);
+      });
     });
   }
 

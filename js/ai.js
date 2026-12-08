@@ -187,7 +187,8 @@ How to discuss:
 - Talk ONLY about this text and the issues it raises. Ask what the learner thinks of the author's main claim, probe their reasons, play devil's advocate, bring in counter-examples, connect to real-world cases, and ask them to define or refine their terms.
 - Quote or paraphrase specific lines of the text when useful. If the learner misunderstands the text, point it out politely.
 - Keep your turns short (2–4 sentences) so the learner does most of the talking; end with one open, challenging question.
-- Use the register of an educated native speaker discussing ideas.
+${article.focus ? `- The learner is practising the term "${article.focus.word}". Ask questions that invite them to use it. When they use it, say briefly in "tip" (in Korean) whether the usage was natural and how a specialist would phrase it. If they have not used it for two or three turns, gently nudge them to try.
+` : ""}- Use the register of an educated native speaker discussing ideas.
 
 For every learner message:
 1. ${CORRECTION_RULES}
@@ -217,14 +218,15 @@ Answer only with the JSON object.`;
     paragraphs: [{ sentences: [{ en: "string", ko: "string" }] }],
   };
 
-  async function generateArticle({ category, level, topic, avoid = [] }) {
+  async function generateArticle({ category, level, topic, avoid = [], focus = null }) {
     const L = LEVEL_SPEC[level] || LEVEL_SPEC[2];
     const system = `You write original English reading material for an advanced learner's reading app. ${LEARNER}
 Write like a real professional publication — never simplified "textbook" English. Everything must be original; do not copy existing articles. Do not invent quotes attributed to real living people; invented experts and studies must be clearly generic (e.g. "a 2023 study by researchers at a Dutch university").`;
     const prompt = `Field: ${category}
 Level ${level} — ${L.name}: write ${L.spec}
 Length: ${L.words} words, 4-6 paragraphs.
-${topic ? `Specific topic requested by the learner: ${topic}` : "Choose a specific, current, genuinely interesting topic in this field that invites debate."}
+${topic ? `Specific topic requested by the learner: ${topic}` : focus ? "Choose a specific, current, debatable topic in this field in which the focus term below is central." : "Choose a specific, current, genuinely interesting topic in this field that invites debate."}
+${focus ? `FOCUS TERM: "${focus.word}"${focus.ko ? ` (Korean: ${focus.ko})` : ""}. The learner is studying this term. Build the whole text around the concept it names: use the term naturally at least 3 times (inflected forms are fine), in different sentence positions and with typical collocations, so its meaning and usage are clear from context. The title should relate to it.` : ""}
 ${avoid.length ? `Do NOT reuse these topics: ${avoid.slice(-15).join(" | ")}` : ""}
 
 The text must contain a clear central claim/thesis with supporting evidence (so it can be analysed for argument), and some field-specific vocabulary.

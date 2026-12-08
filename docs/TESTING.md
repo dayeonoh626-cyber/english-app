@@ -3,6 +3,8 @@
 Requirements: Python 3 + `playwright` (`pip install playwright && playwright install chromium`). On Windows always set `PYTHONIOENCODING=utf-8`.
 
 ## Local (mocked AI)
+Before starting the server, check nothing else is on the port: `curl -s localhost:8765/CLAUDE.md | head -1` must print `# Mongle`. A stale server from an old session once served the retired folder.
+
 ```bash
 python -m http.server 8765          # in the repo root, keep running
 PYTHONIOENCODING=utf-8 python tools/tests/test_ui.py out/   # out/ = screenshot dir (gitignored)

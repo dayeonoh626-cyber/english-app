@@ -16,6 +16,11 @@ Verbatim user messages: `docs/REQUESTS.md`. This file records what was built for
 11. **2026-12-07 Moved to `C:\Users\dayeon\Mongle`** (cloned with full history; same GitHub remote). Added CLAUDE.md, docs/, tools/ (tests and vocab pipeline moved out of the temp scratchpad).
 
 12. **2026-12-08 Cleanup**: removed ~110 unused CSS rules (leftovers from the deutsch-app template: mascot, lang menu, umlauts, dict, quiz-top…), the dead AI-model override (`depth-gemini-model` in localStorage is now cleared; the model comes from `config.js` only), the vocab generator + 1.7 MB raw data, and `probe_fb.py`. Fixed the stale mock in `test_t.py`. Verified with before/after screenshots of 25 routes (phone + iPad) and all local tests.
+13. **2026-12-08 Silent mode, data card, word → article + discussion** (sw v11).
+    - Speech: on iOS `speak()` now waits until the silent loop is actually playing (max 350 ms) before `synth.speak`, because speech that starts before the audio session switches to `playback` is still muted by the silent switch. `stop()` during that wait cancels the pending speech (`seq`). One-time migration `settings.snd2` resets `soundMode` to `both` (default). iOS cannot be silent-switch-proof and mix with YouTube at once; asked the user how to handle the YouTube case.
+    - Settings › 내 학습 데이터 redesigned: 6 stat tiles (3 columns on phone, 6 on iPad), storage bar, backup buttons, cache/reset as quiet links below a divider.
+    - Vocab: every word row has "📰 글·토론" → `#/vocab/word/<cat>/<word>`: pick level (+ optional angle), `AI.generateArticle({focus})` writes a text built around the word (used 3+ times). Article stores `focus {word, ko}`; the reader shows a 🎯 banner; the discussion opens by asking the learner to use the word, and `discussSystem` gives usage feedback in `tip`.
+    - Note: the local server on port 8765 left over from an older session served the retired english-app folder; tests were rerun on port 8777 from this repo.
 
 ## Decisions worth keeping
 - No build step, no framework: the app must stay editable and deployable with git push alone.

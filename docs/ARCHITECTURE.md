@@ -40,6 +40,7 @@
 - Modes (Settings › 소리, Apple devices only):
   - `both` (default): while speaking, set `navigator.audioSession.type = "playback"` and loop a silent WAV so it sounds even with the silent switch on. Release 600 ms after speech ends (reschedule while still speaking) back to `ambient`, so YouTube can resume.
   - `mix`: always `ambient`. Plays alongside YouTube, but is muted by the silent switch.
+- `speak()` waits for the silent loop's `play()` to resolve (cap 350 ms) before speaking on iOS; otherwise the first words can still be muted by the silent switch.
 - `prime()`: a volume-0 utterance on the first pointerdown (and when sending a chat with auto-read on), to unlock iOS.
 - Voice ranking: Premium/프리미엄 +60, Enhanced/고품질/향상 +45 (name + voiceURI), Natural/Neural/Online +50, Siri +40, known good Apple names +20, Google +15; novelty voices excluded. In the chat view, Apple users without a natural voice see a `.voice-tip` explaining how to download one.
 - `clean()` strips emoji/markdown. `chunks()` splits on sentence punctuation followed by whitespace (so "1.5" stays intact) and merges chunks under 160 chars; utterances are queued sentence by sentence.
