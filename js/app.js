@@ -22,7 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
-  const APP_VERSION = "v15"; // sw.js CACHE 숫자와 같이 올려요
+  const APP_VERSION = "v16"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }

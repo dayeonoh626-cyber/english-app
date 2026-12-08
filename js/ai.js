@@ -428,6 +428,42 @@ Give "plain" (the everyday English form), "ko" (Korean meaning) and "options": 3
     return data;
   }
 
+  /* ---------- 음성 파일 만들기 (Gemini TTS) ----------
+     아이폰 홈 화면 앱에서는 기기 음성이 무음 스위치를 못 넘어서, 무음 모드일 땐 이 음성 파일을 오디오로 틀어요 */
+  const TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+  function pcmToWav(pcm, sr) {
+    const buf = new ArrayBuffer(44 + pcm.length), d = new DataView(buf), w = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, "RIFF"); d.setUint32(4, 36 + pcm.length, true); w(8, "WAVE"); w(12, "fmt "); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+    d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, "data"); d.setUint32(40, pcm.length, true);
+    new Uint8Array(buf, 44).set(pcm);
+    return buf;
+  }
+  async function tts({ text, lang = "en-US", voice = "Kore", timeout = 20000 }) {
+    const g = await client();
+    const RM = g.mod.ResponseModality;
+    const gc = { responseModalities: [RM ? RM.AUDIO : "AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } }, languageCode: lang } };
+    let lastErr;
+    for (const m of TTS_MODELS) {
+      try {
+        const model = g.mod.getGenerativeModel(g.ai, { model: m, generationConfig: gc });
+        const res = await Promise.race([model.generateContent(String(text)), new Promise((_, rej) => setTimeout(() => rej(friendly("TIMEOUT", "음성을 만들지 못했어요.")), timeout))]);
+        const r = res.response;
+        const parts = typeof r.inlineDataParts === "function" ? r.inlineDataParts() : ((r.candidates && r.candidates[0] && r.candidates[0].content.parts) || []).filter((x) => x.inlineData);
+        const d = parts && parts[0] && parts[0].inlineData;
+        if (!d || !d.data) throw friendly("PARSE", "음성이 비어 있어요.");
+        const bin = atob(d.data), u8 = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        if (u8[0] === 0x52 && u8[1] === 0x49 && u8[2] === 0x46 && u8[3] === 0x46) return u8.buffer; // 이미 WAV
+        const sr = +(/rate=(\d+)/.exec(d.mimeType || "") || [0, 24000])[1];
+        return pcmToWav(u8, sr);
+      } catch (e) {
+        lastErr = e && e.code ? e : geminiError(e);
+        if (!["MODEL", "UNKNOWN", "TIMEOUT", "PARSE"].includes(lastErr.code)) break;
+      }
+    }
+    throw lastErr;
+  }
+
   /* ---------- 5) 분야별 어휘 더 만들기 ---------- */
   async function moreVocab({ category, exclude = [] }) {
     const { data } = await ask({
@@ -447,6 +483,6 @@ JSON "words": each with "word", "pos" (n./v./adj./adv./phr.), "ko" (Korean meani
     userEntry: (text) => ({ role: "user", parts: [{ text }] }),
     modelEntry: (obj) => ({ role: "model", parts: [{ text: JSON.stringify(obj) }] }),
     chat, discuss, generateArticle, prepareText, analyzeArticle, lookupWord, analyzeSentence,
-    reviewWriting, essayPrompt, toeflPrompt, moreVocab, upgradeWords, upgradeWord, LEVEL_SPEC,
+    reviewWriting, essayPrompt, toeflPrompt, tts, moreVocab, upgradeWords, upgradeWord, LEVEL_SPEC,
   };
 })();

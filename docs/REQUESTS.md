@@ -189,3 +189,5 @@ https://dayeonoh626-cyber.github.io/deutsch-app/
 모든 창에서 맨 밑에 있는 박스들이 다 잘렸어.
 
 아직도 잘렸고, 무음모드에서 소리 안나.
+
+(진단 결과 붙여넣음: v15, 홈 화면 앱, iOS 18.7, audioSession playback, clip playing, speech started/ended, 홈 막대 34px, 탭바 754~852, 본문 아래 여백 126px) 이렇게 나오는데

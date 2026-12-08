@@ -8,19 +8,21 @@ window.Speech = (function () {
 
   /* ---------- 무음 모드에서도 소리 나게 ---------- */
   // 0.5초짜리 진짜 무음 WAV (16bit · 44.1kHz). 음소거(muted)가 아니라 '재생 중'이어야 아이폰이 미디어 재생으로 쳐요
+  let silentSrc = "";
   function silentUrl() {
+    if (silentSrc) return silentSrc;
     const n = 22050, buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
     const w = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
     w(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
     d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
     d.setUint32(24, 44100, true); d.setUint32(28, 88200, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true);
     w(36, "data"); d.setUint32(40, n * 2, true);
-    try { return URL.createObjectURL(new Blob([buf], { type: "audio/wav" })); } catch (e) { return ""; }
+    try { return (silentSrc = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }))); } catch (e) { return ""; }
   }
   // 소리 모드
   //  - "both": 무음 모드에서도 들려요. 말하는 동안만 오디오를 잡고, 끝나면 바로 돌려줘서 유튜브·음악이 다시 나올 수 있어요
   //  - "mix" : 유튜브·음악 위에 겹쳐 들려요(끊지 않음). 대신 무음 스위치를 켜면 안 들려요
-  let mode = "both", silentEl = null, holding = false, holdP = null, releaseT = null;
+  let mode = "both", silentEl = null, voiceEl = null, holding = false, holdP = null, releaseT = null;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   // 진단용 기록 (설정 › 진단에서 보여줘요)
   const dlog = [], t0 = Date.now();
@@ -54,7 +56,7 @@ window.Speech = (function () {
   function release() {
     clearTimeout(releaseT);
     releaseT = setTimeout(() => {
-      if (synth && (synth.speaking || synth.pending)) return release(); // 아직 읽는 중이면 조금 뒤 다시 확인
+      if ((synth && (synth.speaking || synth.pending)) || (voiceEl && !voiceEl.paused && !voiceEl.ended)) return release(); // 아직 읽는 중이면 조금 뒤 다시 확인
       if (silentEl) { try { silentEl.pause(); } catch (e) {} }
       holding = false; holdP = null;
       setSession("ambient");
@@ -70,6 +72,66 @@ window.Speech = (function () {
     try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } catch (e) {}
   };
   ["touchend", "click"].forEach((ev) => window.addEventListener(ev, primeOnce, { capture: true, passive: true }));
+
+  /* ---------- 무음 모드: AI 음성 파일로 읽기 ----------
+     아이폰 홈 화면 앱은 기기 음성(speechSynthesis)이 무음 스위치를 따라가요 (진단으로 확인: 재생 모드·무음 클립·읽기 모두 정상인데 무소리).
+     오디오 파일은 무음 스위치를 넘으니, '무음에서도' 모드일 땐 Gemini가 만든 음성 파일을 틀어요. 실패하면 기기 음성으로 읽어요 */
+  const ttsMem = new Map();
+  let ttsOffUntil = 0;
+  const useFile = () => mode === "both" && isIOS && Date.now() > ttsOffUntil && window.AI && AI.tts && AI.isReady();
+  function voice() {
+    if (!voiceEl) { voiceEl = new Audio(); voiceEl.preload = "auto"; voiceEl.setAttribute("playsinline", ""); voiceEl.setAttribute("x-webkit-airplay", "deny"); }
+    return voiceEl;
+  }
+  // 터치 안에서 한 번 재생해 둬야 나중에(음성 파일이 도착한 뒤) 코드로 틀 수 있어요
+  function unlockVoice() {
+    const el = voice();
+    if (el.dataset.unlocked) return;
+    try { el.src = silentUrl(); const p = el.play(); if (p && p.then) p.then(() => { el.dataset.unlocked = "1"; if (el.src === silentSrc) el.pause(); }, () => {}); } catch (e) {}
+  }
+  async function ttsUrl(text) {
+    const key = accent + "|" + text;
+    if (ttsMem.has(key)) return ttsMem.get(key);
+    const ck = "https://tts.mongle.local/" + encodeURIComponent(key);
+    let cache = null;
+    try {
+      cache = await caches.open("mongle-tts");
+      const hit = await cache.match(ck);
+      if (hit) { const u = URL.createObjectURL(await hit.blob()); ttsMem.set(key, u); note("tts cache"); return u; }
+    } catch (e) {}
+    const t = Date.now();
+    const buf = await AI.tts({ text, lang: accent });
+    note("tts ok " + (Date.now() - t) + "ms");
+    const blob = new Blob([buf], { type: "audio/wav" });
+    try { if (cache) await cache.put(ck, new Response(blob, { headers: { "Content-Type": "audio/wav" } })); } catch (e) {}
+    const u = URL.createObjectURL(blob); ttsMem.set(key, u);
+    return u;
+  }
+  function speakFile(parts, my, opts, finish, fallback) {
+    const el = voice();
+    let i = 0;
+    const get = (k) => { const pr = ttsUrl(parts[k]); pr.catch(() => {}); return pr; };
+    let pending = get(0);
+    const fail = (why, e) => {
+      note(why + " " + ((e && (e.code || e.name || e.message)) || ""));
+      if (e && e.code === "RATE") ttsOffUntil = Date.now() + 10 * 60 * 1000; // 무료 한도: 10분 동안은 기기 음성으로
+      if (my === seq) fallback(parts.slice(i));
+    };
+    const step = async () => {
+      if (my !== seq) return;
+      if (i >= parts.length) return finish();
+      let url;
+      try { url = await pending; } catch (e) { return fail("tts FAILED", e); }
+      if (my !== seq) return;
+      if (i + 1 < parts.length) pending = get(i + 1);
+      el.onended = () => { i++; step(); };
+      el.onerror = () => fail("file error", el.error);
+      el.src = url; el.loop = false;
+      try { el.playbackRate = opts.rate || rate; } catch (e) {}
+      try { await el.play(); note("file playing"); } catch (e) { fail("file play FAILED", e); }
+    };
+    step();
+  }
 
   /* ---------- 목소리 고르기 ---------- */
   // 로봇 같은 효과음 목소리(맥/아이폰의 Eloquence·노벨티 음성)는 빼요
@@ -102,7 +164,7 @@ window.Speech = (function () {
 
   /* ---------- 읽기 ---------- */
   let curBtn = null, seq = 0;
-  function stop() { seq++; if (synth) synth.cancel(); if (curBtn) curBtn.classList.remove("playing"); curBtn = null; release(); }
+  function stop() { seq++; if (synth) synth.cancel(); if (voiceEl) { voiceEl.onended = voiceEl.onerror = null; try { voiceEl.pause(); } catch (e) {} } if (curBtn) curBtn.classList.remove("playing"); curBtn = null; release(); }
   function utter(text, opts = {}) {
     const u = new SpeechSynthesisUtterance(String(text));
     const v = pick();
@@ -138,9 +200,17 @@ window.Speech = (function () {
     let done = false;
     const finish = () => { if (done) return; done = true; if (opts.btn) opts.btn.classList.remove("playing"); if (curBtn === opts.btn) curBtn = null; release(); opts.onend && opts.onend(); };
     const parts = chunks(text);
+    const file = useFile();
+    if (file) unlockVoice();
     ready.then(() => {
       if (my !== seq) return; // 기다리는 사이에 멈추거나 다른 걸 읽기 시작했어요
       if (mode === "both") setSession("playback");
+      if (file) return speakFile(parts, my, opts, finish, (rest) => speakSynth(rest, my, opts, finish));
+      speakSynth(parts, my, opts, finish);
+    });
+  }
+  function speakSynth(parts, my, opts, finish) {
+    {
       note("speak (clip " + (silentEl ? (silentEl.paused ? "paused" : "playing") : "none") + ", session " + (navigator.audioSession ? navigator.audioSession.type : "n/a") + ")");
       parts.forEach((t, i) => {
         const u = utter(t, opts);
@@ -149,7 +219,7 @@ window.Speech = (function () {
         u.onerror = (e) => { note("speech error " + (e && e.error)); finish(); };
         synth.speak(u);
       });
-    });
+    }
   }
 
   /* ---------- 말하기 ---------- */
