@@ -21,7 +21,6 @@
 | `css/depth.css` | Mongle-specific styles + responsive (768 / 1024 px) |
 | `firestore.rules` | `users/{uid}` readable/writable only by that uid with `email_verified` |
 | `tools/tests/` | Playwright scripts (see TESTING.md) |
-| `tools/vocab/` | Vocab generation (`gen_vocab.py`, runs AI on the live site) and `build_vocab.py` (raw/ → js/data/vocab + counts) |
 
 ## AI (`js/ai.js`)
 - Firebase AI Logic, Gemini backend, free tier. Model `gemini-3.5-flash-lite`, fallback `gemini-4-hydrogen`. App Check enforced (github.io only).

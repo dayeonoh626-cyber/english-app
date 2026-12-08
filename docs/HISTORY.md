@@ -15,6 +15,8 @@ Verbatim user messages: `docs/REQUESTS.md`. This file records what was built for
 10. **b44605d** iPad UX/UI (rail sidebar, wide grids, split TOEFL editor, docked analysis panel); better natural voice choice (Korean voice labels, voiceURI matching), sentence-by-sentence reading. sw `mongle-v9`.
 11. **2026-12-07 Moved to `C:\Users\dayeon\Mongle`** (cloned with full history; same GitHub remote). Added CLAUDE.md, docs/, tools/ (tests and vocab pipeline moved out of the temp scratchpad).
 
+12. **2026-12-08 Cleanup**: removed ~110 unused CSS rules (leftovers from the deutsch-app template: mascot, lang menu, umlauts, dict, quiz-top…), the dead AI-model override (`depth-gemini-model` in localStorage is now cleared; the model comes from `config.js` only), the vocab generator + 1.7 MB raw data, and `probe_fb.py`. Fixed the stale mock in `test_t.py`. Verified with before/after screenshots of 25 routes (phone + iPad) and all local tests.
+
 ## Decisions worth keeping
 - No build step, no framework: the app must stay editable and deployable with git push alone.
 - Free tier only. Gemini via Firebase AI Logic (no key in the client beyond the public Firebase config), protected by App Check.

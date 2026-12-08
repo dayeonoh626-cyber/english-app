@@ -4,13 +4,13 @@
 window.AI = (function () {
   const FIREBASE_VERSION = "13.4.0";
   const CFG = window.APP_CONFIG || {};
-  const LS = { gModel: "depth-gemini-model", skip: "depth-gskip" };
+  const LS = { skip: "depth-gskip" };
+  try { localStorage.removeItem("depth-gemini-model"); } catch (e) {} // 예전 모델 선택 설정 정리
 
   function friendly(code, message) { const e = new Error(message); e.code = code; return e; }
   function firebaseConfig() { return CFG.firebase || null; }
   function isReady() { return !!firebaseConfig(); }
-  function geminiModel() { return localStorage.getItem(LS.gModel) || CFG.geminiModel || "gemini-3.5-flash-lite"; }
-  function setGeminiModel(m) { m ? localStorage.setItem(LS.gModel, m) : localStorage.removeItem(LS.gModel); }
+  function geminiModel() { return CFG.geminiModel || "gemini-3.5-flash-lite"; }
 
   /* ---------------- Firebase / Gemini 클라이언트 ---------------- */
   let gem = null;
@@ -440,7 +440,7 @@ JSON "words": each with "word", "pos" (n./v./adj./adv./phr.), "ko" (Korean meani
   }
 
   return {
-    isReady, warm, ask, geminiModel, setGeminiModel,
+    isReady, warm, ask,
     firebase: () => client().then((g) => ({ app: g.app, base: g.base })),
     userEntry: (text) => ({ role: "user", parts: [{ text }] }),
     modelEntry: (obj) => ({ role: "model", parts: [{ text: JSON.stringify(obj) }] }),

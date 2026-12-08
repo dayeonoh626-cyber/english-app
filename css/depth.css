@@ -199,7 +199,6 @@
 .prev-body { margin-top: 10px; }
 .task { background: #fff; border: 1px solid var(--ink); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
 .task-en { font-family: var(--read); font-size: 16.5px; line-height: 1.5; margin-bottom: 4px; }
-.tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tool { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 14px; display: flex; flex-direction: column; gap: 3px; }
 .tool span { font-size: 24px; }
 .tool small { color: var(--muted); font-size: 12.5px; }
@@ -265,7 +264,7 @@
 .answer-box textarea { font-size: 16px; line-height: 1.45; max-height: 160px; }
 
 @media (max-width: 380px) {
-  .cat-grid, .after-grid, .tool-grid { grid-template-columns: 1fr; }
+  .cat-grid, .after-grid { grid-template-columns: 1fr; }
   .stat-row { grid-template-columns: repeat(2, 1fr); }
   .serif-h { font-size: 32px !important; }
 }
@@ -317,7 +316,6 @@
 .chip-sync.s-busy { background: var(--sky-soft); color: var(--sky); }
 .chip-sync.s-wait, .chip-sync.s-err { background: var(--accent-soft); color: #9A3A1C; }
 .verify-box { text-align: center; background: var(--sky-soft); border-radius: 12px; padding: 14px; line-height: 1.6; }
-.sync-nudge { border-style: solid; border-color: var(--sky-soft); background: #fff; }
 @media (max-width: 380px) { .chip-streak { display: none; } }
 
 /* ---------- TOEFL Writing ---------- */
@@ -364,13 +362,11 @@
 .up-ups { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .up-ups b { font-family: var(--read); font-size: 17px; color: var(--ink); }
 .up-ups b + b::before { content: "·"; color: var(--muted); margin-right: 10px; font-weight: 400; }
-.up-act { display: flex; justify-content: flex-end; margin-top: 4px; }
 .up-note { margin-left: auto; }
 .snd-modes { display: flex; flex-direction: column; gap: 8px; }
 .snd-modes button { text-align: left; display: flex; flex-direction: column; gap: 3px; padding: 11px 13px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); }
 .snd-modes button span { font-size: 12.5px; color: var(--ink-2); line-height: 1.45; }
 .snd-modes button.on { border-color: var(--ink); background: var(--bg-soft); box-shadow: inset 0 0 0 1px var(--ink); }
-
 
 /* =========================================================
    iPad · 큰 화면
