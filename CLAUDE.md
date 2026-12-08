@@ -33,5 +33,5 @@ Vanilla JS PWA, no build step, no npm. Firebase (Auth, Firestore, AI Logic → G
 - Gemini sometimes garbles Korean in generated data; spot-check generated vocab.
 
 ## Pending (waiting on the user or real devices)
-- The user must create the Firestore database (Spark, any region) and publish `firestore.rules`. Until then sync fails with "client is offline". Then test signup → verify email → sync across two devices.
+- Firestore database exists (confirmed 2026-12-08: REST probe returns 403, not "does not exist"). Not yet verified that `firestore.rules` is published (production-mode default also gives 403). Next: test signup → verify email → sync across two devices.
 - Real-device checks not yet done: iPhone silent mode, YouTube resuming after speech, Apple Premium/Enhanced voice selection, iPad layout.

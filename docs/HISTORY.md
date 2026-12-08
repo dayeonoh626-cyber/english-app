@@ -29,5 +29,5 @@ Verbatim user messages: `docs/REQUESTS.md`. This file records what was built for
 - Dark frame around the view on iPad → `.view:focus-visible {outline: none}`.
 - Sentence chunker split "1.5" → split only on punctuation followed by whitespace.
 - Audio session stayed "playback" → `release()` reschedules while still speaking.
-- Firestore "client is offline" = the database has not been created yet (user action pending).
+- Firestore "client is offline" = the database had not been created yet. The user created it; confirmed existing on 2026-12-08.
 - Auth "configuration-not-found" = Auth not enabled (fixed by the user).
