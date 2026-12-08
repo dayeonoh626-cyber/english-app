@@ -7,15 +7,24 @@ window.Speech = (function () {
   const isApple = /iphone|ipad|ipod|macintosh/i.test(navigator.userAgent);
 
   /* ---------- 무음 모드에서도 소리 나게 ---------- */
-  const SILENT = "data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==";
+  // 0.5초짜리 진짜 무음 WAV (16bit · 44.1kHz). 음소거(muted)가 아니라 '재생 중'이어야 아이폰이 미디어 재생으로 쳐요
+  function silentUrl() {
+    const n = 22050, buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
+    const w = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
+    w(0, "RIFF"); d.setUint32(4, 36 + n * 2, true); w(8, "WAVE"); w(12, "fmt ");
+    d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+    d.setUint32(24, 44100, true); d.setUint32(28, 88200, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true);
+    w(36, "data"); d.setUint32(40, n * 2, true);
+    try { return URL.createObjectURL(new Blob([buf], { type: "audio/wav" })); } catch (e) { return ""; }
+  }
   // 소리 모드
   //  - "both": 무음 모드에서도 들려요. 말하는 동안만 오디오를 잡고, 끝나면 바로 돌려줘서 유튜브·음악이 다시 나올 수 있어요
   //  - "mix" : 유튜브·음악 위에 겹쳐 들려요(끊지 않음). 대신 무음 스위치를 켜면 안 들려요
-  let mode = "both", silentEl = null, holding = false, releaseT = null;
+  let mode = "both", silentEl = null, holding = false, holdP = null, releaseT = null;
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   function setSession(t) { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) {} }
   function silent() {
-    if (!silentEl) { silentEl = new Audio(SILENT); silentEl.loop = true; silentEl.preload = "auto"; silentEl.setAttribute("playsinline", ""); }
+    if (!silentEl) { silentEl = new Audio(silentUrl()); silentEl.loop = true; silentEl.preload = "auto"; silentEl.setAttribute("playsinline", ""); silentEl.setAttribute("x-webkit-airplay", "deny"); }
     return silentEl;
   }
   // 말하기 직전: 무음 모드에서도 나오게 오디오를 잡아요
@@ -26,16 +35,16 @@ window.Speech = (function () {
     setSession("playback");
     if (!isIOS) return Promise.resolve();
     const el = silent();
-    if (holding && !el.paused) return Promise.resolve();
+    if (holding && holdP) return holdP; // 이미 잡는 중·잡은 상태면 그걸 기다려요
     holding = true;
-    return new Promise((res) => {
+    return (holdP = new Promise((res) => {
       const t = setTimeout(res, 350);
       const ok = () => { clearTimeout(t); setTimeout(res, 60); };
       try {
         const p = el.play(); // 터치 안에서 바로 불러야 해요
-        if (p && p.then) p.then(ok, () => { holding = false; clearTimeout(t); res(); }); else ok();
+        if (p && p.then) p.then(ok, () => { holding = false; holdP = null; clearTimeout(t); res(); }); else ok();
       } catch (e) { holding = false; clearTimeout(t); res(); }
-    });
+    }));
   }
   // 다 읽은 뒤: 오디오를 놓아서 다른 앱 소리가 돌아오게 해요
   function release() {
@@ -43,18 +52,20 @@ window.Speech = (function () {
     releaseT = setTimeout(() => {
       if (synth && (synth.speaking || synth.pending)) return release(); // 아직 읽는 중이면 조금 뒤 다시 확인
       if (silentEl) { try { silentEl.pause(); } catch (e) {} }
-      holding = false;
+      holding = false; holdP = null;
       setSession("ambient");
     }, 600);
   }
   // 앱을 열기만 해서는 다른 앱 소리를 끊지 않아요
   setSession("ambient");
-  // 첫 터치 때 음성 엔진만 깨워요 (소리는 안 나요)
+  // 첫 탭 때 음성 엔진과 무음 클립을 깨워 둬요 (소리는 안 나요). 아이폰은 pointerdown을 '사용자 동작'으로 안 쳐서 touchend/click에서 해요
   let primed = false;
-  window.addEventListener("pointerdown", () => {
+  const primeOnce = () => {
     if (primed || !synth) return; primed = true;
+    if (mode === "both" && isIOS) { hold(); release(); }
     try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; synth.speak(u); } catch (e) {}
-  }, { capture: true, passive: true });
+  };
+  ["touchend", "click"].forEach((ev) => window.addEventListener(ev, primeOnce, { capture: true, passive: true }));
 
   /* ---------- 목소리 고르기 ---------- */
   // 로봇 같은 효과음 목소리(맥/아이폰의 Eloquence·노벨티 음성)는 빼요
@@ -115,15 +126,17 @@ window.Speech = (function () {
   function speak(text, opts = {}) {
     text = text && clean(text);
     if (!synth || !text) return;
-    if (synth) synth.cancel();
+    const busy = synth.speaking || synth.pending;
+    synth.cancel();
     if (curBtn) curBtn.classList.remove("playing");
-    const my = ++seq, ready = hold();
+    const my = ++seq, ready = Promise.all([hold(), new Promise((r) => setTimeout(r, busy ? 90 : 0))]);
     if (opts.btn) { curBtn = opts.btn; curBtn.classList.add("playing"); }
     let done = false;
     const finish = () => { if (done) return; done = true; if (opts.btn) opts.btn.classList.remove("playing"); if (curBtn === opts.btn) curBtn = null; release(); opts.onend && opts.onend(); };
     const parts = chunks(text);
     ready.then(() => {
       if (my !== seq) return; // 기다리는 사이에 멈추거나 다른 걸 읽기 시작했어요
+      if (mode === "both") setSession("playback");
       parts.forEach((t, i) => {
         const u = utter(t, opts);
         if (i === parts.length - 1) u.onend = finish;
