@@ -316,7 +316,6 @@
 .chip-sync.s-busy { background: var(--sky-soft); color: var(--sky); }
 .chip-sync.s-wait, .chip-sync.s-err { background: var(--accent-soft); color: #9A3A1C; }
 .verify-box { text-align: center; background: var(--sky-soft); border-radius: 12px; padding: 14px; line-height: 1.6; }
-@media (max-width: 380px) { .chip-streak { display: none; } }
 
 /* ---------- TOEFL Writing ---------- */
 .today-topic { background: var(--ink); color: #F6F4EF; border-radius: 18px; padding: 18px; margin-bottom: 6px; }
@@ -478,3 +477,6 @@
 .focus-banner { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 4px 0 10px; padding: 6px 12px; border-radius: 999px; background: var(--sky-soft); color: var(--ink); font-size: 13.5px; }
 .focus-banner b { font-family: var(--read); font-size: 15.5px; }
 .focus-banner span { color: var(--ink-2); font-size: 12.5px; }
+
+/* 위쪽 소리 버튼 */
+.snd-btn.mix { color: var(--sky); }

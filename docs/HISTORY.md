@@ -21,6 +21,7 @@ Verbatim user messages: `docs/REQUESTS.md`. This file records what was built for
     - Settings › 내 학습 데이터 redesigned: 6 stat tiles (3 columns on phone, 6 on iPad), storage bar, backup buttons, cache/reset as quiet links below a divider.
     - Vocab: every word row has "📰 글·토론" → `#/vocab/word/<cat>/<word>`: pick level (+ optional angle), `AI.generateArticle({focus})` writes a text built around the word (used 3+ times). Article stores `focus {word, ko}`; the reader shows a 🎯 banner; the discussion opens by asking the learner to use the word, and `discussSystem` gives usage feedback in `tip`.
     - Note: the local server on port 8765 left over from an older session served the retired english-app folder; tests were rerun on port 8777 from this repo.
+14. **2026-12-08 Sound toggle in the top bar** (sw v12). The user wanted silent-switch control of "silent-proof vs mix with YouTube"; a web app cannot read the switch, so a 🔊/🎧 button next to Settings (Apple devices only) flips `soundMode` from any tab, with a toast explaining the trade-off. Settings › 소리 uses the same `setSoundMode()`. The "N일 연속" chip was removed from the top bar (streak still shows in 내 학습 데이터).
 
 ## Decisions worth keeping
 - No build step, no framework: the app must stay editable and deployable with git push alone.
@@ -28,7 +29,7 @@ Verbatim user messages: `docs/REQUESTS.md`. This file records what was built for
 - AI prompts use gender-neutral wording.
 - Vocab ships as static JSON per category (lazy loaded) rather than AI calls, to save quota and work offline.
 - TOEFL formats follow the current iBT: Academic Discussion (10 min, 100+ words), Write an Email (7 min, 3 bullets), plus classic Independent Essay (30 min, 300 words). Scored as a 0–5 band with a band-5 model answer.
-- Sound mode default is "both" (silent-mode audible, YouTube released after speech).
+- Sound mode default is "both" (silent-mode audible, YouTube released after speech). Switch quickly with the top-bar 🔊/🎧 button; the silent switch itself cannot be detected by a web app.
 - Settings intentionally has no AI model picker.
 
 ## Known issues / fixed bugs (do not regress)

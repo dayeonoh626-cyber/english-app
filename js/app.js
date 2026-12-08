@@ -77,11 +77,36 @@
     updateStreak();
   }
   function streakNow() { const y = dayStr(new Date(Date.now() - 864e5)); return S.streak.last === dayStr() || S.streak.last === y ? S.streak.count : 0; }
-  function updateStreak() { $("#streakChip").textContent = streakNow() + "일 연속"; }
+  function updateStreak() {}
+  /* 위쪽 소리 버튼: 🔊 무음 모드에서도 듣기 ↔ 🎧 유튜브와 겹쳐 듣기 (어느 탭에서나) */
+  const SND_ICON = {
+    both: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>',
+    mix: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3z"/><path d="M3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>',
+  };
+  function drawSndBtn() {
+    const b = $("#sndBtn"); if (!b) return;
+    const m = S.settings.soundMode === "mix" ? "mix" : "both";
+    b.innerHTML = SND_ICON[m];
+    b.classList.toggle("mix", m === "mix");
+    b.setAttribute("aria-label", m === "mix" ? "지금: 유튜브와 겹쳐 듣기 (누르면 무음 모드에서도 듣기)" : "지금: 무음 모드에서도 듣기 (누르면 유튜브와 겹쳐 듣기)");
+    b.title = m === "mix" ? "🎧 유튜브와 겹쳐 듣기" : "🔊 무음 모드에서도 듣기";
+    $$("#sndMode button").forEach((x) => x.classList.toggle("on", x.dataset.m === m));
+  }
+  function setSoundMode(m) {
+    S.settings.soundMode = m; Speech.setMode(m); save(); drawSndBtn();
+  }
 
   if (!S.settings.autoSpeak2) { S.settings.autoSpeak = true; S.settings.autoSpeak2 = true; }
   if (!S.settings.snd2) { S.settings.soundMode = "both"; S.settings.snd2 = true; } // 기본: 무음 모드에서도 들리게
   Speech.setRate(S.settings.rate); Speech.setVoice(S.settings.voice); Speech.setAccent(S.settings.accent); Speech.setMode(S.settings.soundMode);
+  if (Speech.isIOS || Speech.isApple) {
+    const sb = $("#sndBtn"); sb.hidden = false; drawSndBtn();
+    sb.onclick = () => {
+      const m = S.settings.soundMode === "mix" ? "both" : "mix";
+      setSoundMode(m);
+      toast(m === "mix" ? "🎧 유튜브와 겹쳐 들어요 · 무음 스위치를 켜면 안 들려요" : "🔊 무음 모드에서도 들려요 · 읽는 동안 유튜브는 잠깐 멈춰요");
+    };
+  }
 
   /* ================= small UI ================= */
   const ICON = {
@@ -1756,7 +1781,7 @@
         <div class="field"><label>목소리</label><div class="row"><select class="input" id="voice"></select><button class="speak-btn" id="test">${ICON.speaker}</button></div></div>
         <label class="row" style="font-weight:700;cursor:pointer"><input type="checkbox" id="auto" ${st.autoSpeak ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--ink)" /> AI 채팅 답변 자동으로 읽기</label>
         ${Speech.isApple ? `<details class="hint-box"><summary>🍎 더 자연스러운 애플 목소리 받기 (무료)</summary><div class="small">아이폰: <b>설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 영어</b>에서 <b>Ava · Zoe · Evan · Nathan</b> 중 하나의 <b>(고품질)</b> 또는 <b>(프리미엄)</b>을 내려받으세요. 맥: 시스템 설정 → 손쉬운 사용 → 읽기 및 말하기 → 시스템 음성 → 음성 관리. 받은 뒤 앱을 다시 열면 '자동'이 그 목소리를 골라요.</div></details>` : ""}
-        ${Speech.isIOS || Speech.isApple ? `<div class="field"><label>🔇 무음 모드 · 유튜브와 함께</label>
+        ${Speech.isIOS || Speech.isApple ? `<div class="field"><label>🔇 무음 모드 · 유튜브와 함께 <span class="small muted">(위쪽 🔊/🎧 버튼으로도 바꿀 수 있어요)</span></label>
           <div class="snd-modes" id="sndMode">
             <button data-m="both" class="${st.soundMode !== "mix" ? "on" : ""}"><b>🔊 무음 모드에서도 듣기</b><span>무음 스위치를 켜도 들려요. 몽글이 읽는 몇 초 동안만 유튜브가 멈추고, 다 읽으면 오디오를 바로 돌려줘요.</span></button>
             <button data-m="mix" class="${st.soundMode === "mix" ? "on" : ""}"><b>🎧 유튜브와 겹쳐 듣기</b><span>유튜브·음악을 끊지 않고 그 위에 같이 들려요. 대신 무음 스위치를 켜면 몽글 소리는 안 들려요.</span></button>
@@ -1795,7 +1820,7 @@
     $("#voice").onchange = (e) => { st.voice = e.target.value; Speech.setVoice(st.voice); save(); };
     $("#test").onclick = (e) => Speech.speak("The crux of the matter is who actually benefits from the policy.", { btn: e.currentTarget });
     $("#auto").onchange = (e) => { st.autoSpeak = e.target.checked; save(); };
-    $$("#sndMode button").forEach((b) => (b.onclick = () => { st.soundMode = b.dataset.m; Speech.setMode(st.soundMode); save(); $$("#sndMode button").forEach((x) => x.classList.toggle("on", x === b)); }));
+    $$("#sndMode button").forEach((b) => (b.onclick = () => setSoundMode(b.dataset.m)));
     $("#exp").onclick = () => {
       const blob = new Blob([JSON.stringify(S)], { type: "application/json" });
       const u = URL.createObjectURL(blob);

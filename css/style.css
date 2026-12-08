@@ -111,7 +111,6 @@ p { margin: 0; }
 .hidden { display: none !important; }
 
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 700; background: var(--bg-soft); color: var(--ink-2); white-space: nowrap; }
-.chip-streak { background: var(--sun-soft); color: #A86A00; }
 
 /* buttons */
 .btn {
@@ -339,7 +338,6 @@ h1, h2, h3 { letter-spacing: -0.025em; }
 .brand { font-weight: 600; font-size: 17px; gap: 10px; }
 .brand-text { font-family: var(--serif); font-size: 23px; font-weight: 400; letter-spacing: -0.01em; }
 .brand em { color: var(--accent); font-style: italic; }
-.chip-streak { background: transparent; border: 1px solid var(--line); color: var(--ink-2); }
 
 /* tab bar */
 .tabbar { border-radius: 0; background: rgba(255, 255, 255, .92); box-shadow: none; border-top: 1px solid var(--line); padding: 4px 6px env(safe-area-inset-bottom); }

@@ -19,7 +19,7 @@ Vanilla JS PWA, no build step, no npm. Firebase (Auth, Firestore, AI Logic → G
 
 ## Release checklist (every change)
 1. `node --check js/*.js js/data/*.js`
-2. Bump `CACHE` in `sw.js` (`mongle-vN` → `vN+1`; currently **mongle-v11**). Add any new JS/CSS file to `CORE` in `sw.js` and a `<script>` in `index.html` (order matters: config, data/*, speech, ai, sync, app).
+2. Bump `CACHE` in `sw.js` (`mongle-vN` → `vN+1`; currently **mongle-v12**). Add any new JS/CSS file to `CORE` in `sw.js` and a `<script>` in `index.html` (order matters: config, data/*, speech, ai, sync, app).
 3. Local smoke test (see `docs/TESTING.md`): `python -m http.server 8765` in the repo root, then the relevant `tools/tests/test_*.py`.
 4. `git add -A && git commit -m "..." && git push`
 5. Confirm deploy: `curl -s https://dayeonoh626-cyber.github.io/english-app/sw.js | grep mongle-vN` (Pages takes about 1 minute).
