@@ -191,3 +191,7 @@ https://dayeonoh626-cyber.github.io/deutsch-app/
 아직도 잘렸고, 무음모드에서 소리 안나.
 
 (진단 결과 붙여넣음: v15, 홈 화면 앱, iOS 18.7, audioSession playback, clip playing, speech started/ended, 홈 막대 34px, 탭바 754~852, 본문 아래 여백 126px) 이렇게 나오는데
+
+이거 오늘의레슨처럼 하루치 분량 할 수 있게 만들어줘. 단어, 문장, 표현 등등 고급영어를 익힐 수 있게. Mongle 지금 있는 곳에서 업데이트 될 수 있게
+
+그리고 문장 뜻 거가 주면 내가 영작하는 것도 만들어줘. 너가 첨삭해주고. 심화영어로

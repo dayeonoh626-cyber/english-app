@@ -343,6 +343,7 @@ JSON:
     discussion: `TASK: TOEFL iBT "Writing for an Academic Discussion". The learner read a professor's question and two classmates' posts (below) and wrote a contribution to the online class discussion (target: 100+ words, 10 minutes). Score like an official TOEFL rater: does the response clearly state and support a position, contribute something new rather than repeating the classmates, engage with their ideas, and use varied, precise language? "band": the TOEFL Academic Discussion score on the 0–5 scale (whole or .5), e.g. "4". "model" = a model 5-point response (120–150 words). "counterpoint" = "".`,
     email: `TASK: TOEFL iBT "Write an Email". The learner had to write an email for the situation below, covering all three required points (target ~100–150 words, 7 minutes). Score like an official TOEFL rater: are all three points addressed with enough detail, is the tone and register appropriate for the recipient (greeting, closing, politeness), is it well organised, and is the language accurate? "band": the TOEFL Email score on the 0–5 scale, e.g. "4". "model" = a model 5-point email. "counterpoint" = "".`,
     independent: `TASK: a TOEFL-style independent essay (agree/disagree or preference question, target ~300 words, 30 minutes). Score like a TOEFL rater: clear thesis, well-developed reasons with specific examples, coherent organisation with transitions, and varied, accurate language. "band": the score on the 0–5 scale, e.g. "3.5". "model" = a model 5-point essay (280–330 words). "counterpoint" = "".`,
+    lesson: `TASK: the learner answered the discussion question below in 3–5 sentences as the last step of a daily lesson, trying to use the lesson's target language (listed with the question). Judge content: a clear answer with a reason, and whether the target language is used naturally. In "overall", mention which target items were used well or misused. In "upgraded", work in target items where they fit naturally. "band" = "". "model" = a model answer (60–90 words) using several target items. "counterpoint" = "".`,
     essay: `TASK: the learner wrote a short ESSAY / argumentative paragraph answering the prompt below. Judge like an IELTS/academic writing examiner (task response, coherence and cohesion, lexical resource, grammatical range and accuracy). "model" = a model paragraph (120–180 words) answering the same prompt. "counterpoint" = "".`,
   };
   async function reviewWriting({ kind, text, article, prompt: taskPrompt }) {
@@ -464,6 +465,78 @@ Give "plain" (the everyday English form), "ko" (Korean meaning) and "options": 3
     throw lastErr;
   }
 
+  /* ---------- 영작: 한국어 뜻 → 영어로 쓰기 → 첨삭 ---------- */
+  const COMPOSE_ITEM = { ko: "string", en: "string", hint: "string" };
+  const COMPOSE_SPEC = `"ko" = a natural, polished Korean sentence (not translationese) expressing one fairly complex idea, "en" = a model English translation (C1–C2, 12–25 words), "hint" = 2–3 useful English words or a structure skeleton separated by " · ", without giving away the whole answer`;
+  async function composeItems({ category, avoid = [] }) {
+    const { data } = await ask({
+      system: `You write Korean-to-English composition drills for an advanced Korean learner. ${LEARNER}`,
+      prompt: `Field: ${category}
+Write 5 Korean sentences for the learner to translate into advanced English, as they might appear in a serious discussion, column or paper in this field. Each should call for a different advanced structure (concession, inversion, cleft, participle clause, conditional, nominalisation, hedging…) and go from easier to harder. Do not invent statistics or studies.${avoid.length ? `\nDo not repeat ideas from: ${avoid.join(" / ")}` : ""}
+Return "items": ${COMPOSE_SPEC}. Check the Korean for spelling and naturalness.`,
+      schema: { items: [COMPOSE_ITEM] }, timeout: 40000, temperature: 0.9,
+    });
+    const items = (data.items || []).filter((x) => x && x.ko && x.en);
+    if (items.length < 3) throw friendly("PARSE", "문장이 덜 만들어졌어요. 다시 시도해 주세요.");
+    return items;
+  }
+  async function reviewCompose({ ko, model, text }) {
+    const { data } = await ask({
+      system: `You are an expert Korean-to-English translation and academic writing coach for an advanced Korean learner. ${LEARNER} Be honest but encouraging.`,
+      prompt: `The learner translated this Korean sentence into English.
+KOREAN: ${ko}
+ONE POSSIBLE ANSWER (many others are equally valid; never mark something wrong just because it differs): ${model}
+LEARNER'S ENGLISH: """${text}"""
+
+Return JSON:
+- "score": 1–10 (meaning conveyed, accuracy, naturalness, register).
+- "overall": Korean, 1–2 sentences: does it convey the full meaning, and what is good or missing?
+- "corrections": every real error or unnatural phrase: "wrong" (exact fragment), "right", "type" (문법 / 어휘 / 철자 / 표현 / 어조 / 의미), "reason" in Korean. Empty if none.
+- "corrected": the learner's sentence with only the errors fixed.
+- "upgraded": the learner's sentence raised to sophisticated C1–C2 English, keeping its approach where possible.
+- "upgrade_notes": 1–3 expressions or structures from "upgraded" worth learning: "phrase" (English) and "why" (Korean).`,
+      schema: { score: "integer", overall: "string", corrections: [{ wrong: "string", right: "string", type: "string", reason: "string" }], corrected: "string", upgraded: "string", upgrade_notes: [{ phrase: "string", why: "string" }] },
+      timeout: 30000, temperature: 0.2,
+    });
+    data.corrections = data.corrections || []; data.upgrade_notes = data.upgrade_notes || []; data.model = model;
+    return data;
+  }
+
+  /* ---------- 오늘의 레슨: 한 주제로 묶은 하루 분량 ---------- */
+  const LESSON_SCHEMA = {
+    title: "string", title_ko: "string",
+    words: [{ word: "string", pos: "string", ko: "string", nuance: "string", example: "string", example_ko: "string" }],
+    sentences: [{ en: "string", ko: "string", pattern: "string", explain: "string" }],
+    expressions: [{ phrase: "string", ko: "string", example: "string", example_ko: "string" }],
+    upgrades: [UP_ITEM],
+    passage: [{ en: "string", ko: "string" }],
+    compose: [COMPOSE_ITEM],
+    prompt: "string", prompt_ko: "string",
+  };
+  async function generateLesson({ category, avoidWords = [], avoidTitles = [] }) {
+    const { data } = await ask({
+      system: `You design short daily lessons that move an advanced Korean learner from everyday English to C1–C2 academic and professional discussion. ${LEARNER}`,
+      prompt: `Field: ${category}
+Create ONE coherent daily lesson (about 15 minutes) built around a single specific, thought-provoking topic in this field.${avoidTitles.length ? ` Topics already covered (choose something different): ${avoidTitles.join("; ")}.` : ""}
+- "title": short English topic title; "title_ko": Korean translation.
+- "words": exactly 6 advanced words or collocations (C1–C2) needed to discuss the topic. "word" = dictionary form, "pos" (n./v./adj./adv./phr.), "ko" = short Korean meaning, "nuance" = Korean, one short sentence on usage, register or typical collocations, "example" = one natural sentence that contains the word, "example_ko".${avoidWords.length ? ` Do not use: ${avoidWords.join(", ")}.` : ""}
+- "sentences": exactly 3 sophisticated sentences (10–20 words) about the topic, each showing a different advanced structure (e.g. inversion, cleft sentence, participle clause, concession, conditional without if, nominalisation). "ko" = natural Korean translation, "pattern" = the reusable skeleton (e.g. "Not only does A …, but it also …"), "explain" = Korean, 1–2 sentences on how it works and when to use it.
+- "expressions": exactly 4 multi-word expressions for arguing, hedging, conceding or developing a point in discussion. "phrase", "ko" (Korean meaning; the four must be clearly different), "example" (about the topic), "example_ko".
+- "upgrades": exactly 4 pairs: "plain" = everyday wording, "ups" = 1–2 precise academic alternatives (best first), "ko" = Korean meaning + nuance, "example" = a sentence using the first alternative in exactly that form, "example_ko".
+- "passage": a well-written paragraph of 6–8 sentences on the topic in the style of a quality magazine, naturally using all 6 words and at least 2 of the expressions. One entry per sentence: "en", "ko". Do not invent statistics, studies or quotations.
+- "compose": exactly 4 NEW sentences on the topic for a Korean-to-English composition drill, each reusing at least one of the words, expressions or sentence patterns above: ${COMPOSE_SPEC}.
+- "prompt": one open discussion question in English on the topic that the learner answers in 3–5 sentences; "prompt_ko": Korean translation.
+Check every Korean sentence for spelling and naturalness.`,
+      schema: LESSON_SCHEMA, timeout: 60000, temperature: 0.8,
+    });
+    const has = (list, ...keys) => (list || []).filter((x) => x && keys.every((k) => x[k] && x[k].length));
+    data.words = has(data.words, "word", "ko", "example"); data.sentences = has(data.sentences, "en", "ko");
+    data.expressions = has(data.expressions, "phrase", "ko"); data.upgrades = has(data.upgrades, "plain", "ups");
+    data.passage = has(data.passage, "en"); data.compose = has(data.compose, "ko", "en");
+    if (!data.title || !data.prompt || data.words.length < 4 || data.sentences.length < 2 || data.expressions.length < 2 || data.upgrades.length < 2) throw friendly("PARSE", "레슨이 덜 만들어졌어요. 다시 시도해 주세요.");
+    return data;
+  }
+
   /* ---------- 5) 분야별 어휘 더 만들기 ---------- */
   async function moreVocab({ category, exclude = [] }) {
     const { data } = await ask({
@@ -483,6 +556,6 @@ JSON "words": each with "word", "pos" (n./v./adj./adv./phr.), "ko" (Korean meani
     userEntry: (text) => ({ role: "user", parts: [{ text }] }),
     modelEntry: (obj) => ({ role: "model", parts: [{ text: JSON.stringify(obj) }] }),
     chat, discuss, generateArticle, prepareText, analyzeArticle, lookupWord, analyzeSentence,
-    reviewWriting, essayPrompt, toeflPrompt, tts, moreVocab, upgradeWords, upgradeWord, LEVEL_SPEC,
+    reviewWriting, essayPrompt, toeflPrompt, tts, moreVocab, generateLesson, composeItems, reviewCompose, upgradeWords, upgradeWord, LEVEL_SPEC,
   };
 })();

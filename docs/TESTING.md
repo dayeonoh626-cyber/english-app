@@ -22,6 +22,8 @@ Each script injects a `MOCK` that replaces `AI.*` (AI cannot run on localhost be
 | `test_ipad.py` | iPad 768/1024 layouts, docked panel (writes to `ipad/`) |
 | `test_ph.py` | Phone layout overflow |
 
+`node tools/tests/test_lesson.js out/ [ai|bank|cats]` covers the daily lesson (Node Playwright, not Python; the three parts can run in parallel): full flow with mocked AI, bank fallback on iPad width, bank lesson for all 22 fields, sync merge.
+
 ## Live (real Gemini, after deploying)
 `live_t.py` (TOEFL prompt + review), `live_u.py` (upgradeWords / upgradeWord), `test_live.py` (general). These hit https://dayeonoh626-cyber.github.io/english-app/ and use the free tier, so run them sparingly.
 

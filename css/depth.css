@@ -483,3 +483,32 @@
 
 /* 진단 */
 .diag-out { white-space: pre-wrap; word-break: break-all; font-size: 11.5px; line-height: 1.5; background: var(--bg); border-radius: 10px; padding: 10px; margin: 0; max-height: 360px; overflow: auto; }
+
+/* 오늘의 레슨 */
+.ls-card { display: flex; flex-direction: column; margin: 4px 0 14px; }
+.ls-card .tt-q { font-size: 24px; line-height: 1.25; }
+.ls-bar { height: 5px; border-radius: 99px; background: rgba(255,255,255,.2); overflow: hidden; margin-top: 12px; }
+.ls-bar i { display: block; height: 100%; background: #F6F4EF; border-radius: inherit; }
+.ls-go { margin-top: 12px; font-weight: 700; font-size: 14.5px; }
+.ls-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ls-chips span { font-size: 13px; background: var(--bg-soft); color: var(--ink-2); border-radius: 999px; padding: 4px 10px; }
+.ls-chips span.on { background: var(--mint-soft); color: var(--mint); font-weight: 700; }
+.ls-tip { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.ls-en { font-family: var(--read); font-size: 19px; line-height: 1.5; }
+.ls-ko { margin-top: 4px; color: var(--ink-2); font-size: 14.5px; }
+.ls-pat { margin: 10px 0 6px; padding: 8px 12px; border-radius: 10px; background: var(--sky-soft); color: var(--sky); font-weight: 650; font-size: 14px; }
+.hide-en .ls-en:not(.peek) { filter: blur(7px); cursor: pointer; user-select: none; -webkit-user-select: none; }
+.ls-read { font-family: var(--read); font-size: 18px; line-height: 1.7; }
+.ls-line { cursor: pointer; padding: 3px 0; }
+.ls-line mark { background: var(--sun-soft); color: inherit; border-radius: 4px; padding: 0 3px; font-weight: 600; }
+.ls-lko { display: none; font-family: "Pretendard Variable", Pretendard, sans-serif; line-height: 1.55; margin-bottom: 6px; }
+.ls-line.open .ls-lko { display: block; }
+.ls-built, .ls-chunks { display: flex; flex-wrap: wrap; gap: 8px; }
+.ls-built { min-height: 62px; align-items: center; border: 1.5px dashed var(--line); border-radius: 14px; padding: 10px; margin-bottom: 12px; }
+.ls-built.right { border: 1.5px solid var(--mint); background: var(--mint-soft); }
+.ls-built.wrong { border: 1.5px solid var(--berry); background: var(--berry-soft); }
+.ls-built button, .ls-chunks button { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 14px; font-family: var(--read); font-size: 16.5px; font-weight: 600; }
+/* 긴 단어가 아이패드 3칸 목록을 밀어내지 않게 */
+.word-list > .wr { min-width: 0; }
+@media (min-width: 1024px) { .wr-top { flex-wrap: wrap; } .wr-top b { flex: 1 0 100%; } }
+.cp-ko { font-size: 18px; font-weight: 650; line-height: 1.6; word-break: keep-all; }

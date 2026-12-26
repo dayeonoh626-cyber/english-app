@@ -17,6 +17,7 @@
 | `js/data/phrases.js` | Expression bank (academic phrases) |
 | `js/data/toefl.js` | `window.TOEFL` = {discussion: 8, email: 6, independent: 8} task bank |
 | `js/data/upgrade.js` | `window.UPGRADE`: 5 groups (verb 46, adj 34, noun 26, link 27, phrase 25 = 158), items `[plain, "up · up", ko nuance, example]` |
+| `js/data/lesson.js` | `window.LESSON_BANK`: 30 advanced sentence patterns + discussion prompts, used when AI is unavailable |
 | `css/style.css` | Base styles (inherited from the earlier deutsch-app look) |
 | `css/depth.css` | Mongle-specific styles + responsive (768 / 1024 px) |
 | `firestore.rules` | `users/{uid}` readable/writable only by that uid with `email_verified` |
@@ -49,6 +50,10 @@
 
 ## Views (hash routes in app.js)
 - **Home**: stats, categories grid, then (bottom) recent readings and "내가 찾은 글로 공부하기" import card.
+- **Today's lesson** (`#/lesson`, `#/lesson/<YYYY-MM-DD>/<step>`; card at the top of Home): one ~20 min lesson per day on a single topic. Steps: words (6) → sentences (3 patterns, hide-English drill) → expressions (4) + upgrades (4) → passage (AI lessons only) → quiz (10, incl. sentence ordering) → compose (4 Korean sentences → English, `composeRun`) → write (`reviewWriting` kind `lesson`) → done.
+  - Field rotates daily (`lessonCat()`), the user can pick another. One `AI.generateLesson` call on start, avoiding recent words/titles; on failure or "기본 레슨으로 시작" → `bankLesson()` from vocab JSON, PHRASES, UPGRADE, LESSON_BANK (no quota, works offline once vocab is cached).
+  - Stored in `S.lessons[day]` {cat, src, step, score, done, …}, last 30 days, synced; merge keeps the copy with more progress. Finishing saves the 6 words to 내 단어장 (first review the next day) and counts for the streak.
+- **심화 영작** (`#/write/compose`, `composeView`): pick a field, 5 Korean sentences (`AI.composeItems`, fallback `bankCompose`), each corrected by `AI.reviewCompose` (score /10, corrections, upgrade, model answer) and saved in `S.writings` as kind `compose`.
 - **Category / Reading**: AI articles L1–L5. Every word is clickable (title and subtitle too) → bubble from `lookupWord`. Side panel: sentence structure and grammar (`analyzeSentence`), key vocab, claims and evidence (`analyzeArticle`), Deep Discussion (`discuss`).
 - **Vocab**: 22 categories, search, quizzes, `moreVocab`.
 - **Writing** (`writeView(sub, arg, arg2)`):

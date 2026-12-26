@@ -116,6 +116,11 @@ window.Sync = (function () {
       const have = new Set((out.upgradeCat[c] || []).map((w) => w.plain.toLowerCase()));
       out.upgradeCat[c] = (out.upgradeCat[c] || []).concat(o.upgradeCat[c].filter((w) => !have.has(w.plain.toLowerCase())));
     }
+    // 오늘의 레슨: 같은 날이면 더 많이 진행한 쪽, 최근 30일만
+    const ls = Object.assign({}, o.lessons || {}), far = (l) => (l.done ? 100 : l.step || 0);
+    for (const d in out.lessons || {}) if (!ls[d] || far(out.lessons[d]) >= far(ls[d])) ls[d] = out.lessons[d];
+    out.lessons = {};
+    Object.keys(ls).sort().slice(-30).forEach((d) => { out.lessons[d] = ls[d]; });
     const unionBy = (a = [], b = [], key) => { const seen = new Set(a.map(key)); return a.concat(b.filter((x) => !seen.has(key(x)))); };
     out.notes = unionBy(out.notes, o.notes, (n) => n.phrase).sort((x, y) => y.date - x.date);
     out.writings = unionBy(out.writings, o.writings, (w) => w.kind + "|" + w.date).sort((x, y) => x.date - y.date);
