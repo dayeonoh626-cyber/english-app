@@ -512,3 +512,4 @@
 .word-list > .wr { min-width: 0; }
 @media (min-width: 1024px) { .wr-top { flex-wrap: wrap; } .wr-top b { flex: 1 0 100%; } }
 .cp-ko { font-size: 18px; font-weight: 650; line-height: 1.6; word-break: keep-all; }
+.review .model mark { background: var(--mint-soft); color: inherit; border-radius: 4px; padding: 0 2px; }
