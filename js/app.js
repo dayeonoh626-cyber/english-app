@@ -22,7 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
-  const APP_VERSION = "v21"; // sw.js CACHE 숫자와 같이 올려요
+  const APP_VERSION = "v22"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }
@@ -199,7 +199,21 @@
     const paragraphs = (data.paragraphs || []).map((p) => (p.sentences || []).filter((s) => s && s.en).map((s) => [s.en.trim(), (s.ko || "").trim()])).filter((p) => p.length);
     return Object.assign({ id: uid(), title: data.title || "Untitled", genre: data.genre || "", subtitle: data.subtitle || "", paragraphs, created: Date.now() }, extra);
   }
-  const articlesIn = (cat) => Object.values(S.articles).filter((a) => a.cat === cat).sort((x, y) => (x.level - y.level) || (y.created - x.created));
+  /* 미리 써 둔 글: 분야마다 10편. js/data/reads/<분야>.json에서 필요할 때만 불러오고, 기록(S)에는 넣지 않아요 */
+  const BASE_N = 10, baseReads = {}, baseTry = {};
+  const baseCat = (id) => (/^base-([a-z]+)-\d+$/.exec(id || "") || [])[1];
+  async function loadReads(cat) {
+    if (baseReads[cat]) return baseReads[cat];
+    baseTry[cat] = Date.now();
+    try {
+      const r = await fetch(`js/data/reads/${cat}.json`);
+      if (!r.ok) throw new Error(r.status);
+      return (baseReads[cat] = (await r.json()).reads.map((x, i) => ({ id: `base-${cat}-${i + 1}`, cat, level: x.level, title: x.title, subtitle: x.title_ko, genre: "", paragraphs: x.p, created: 0, source: "base" })));
+    } catch (e) { console.warn("[reads]", e); return []; }
+  }
+  const artOf = (id) => S.articles[id] || (baseReads[baseCat(id)] || []).find((a) => a.id === id);
+  const needReads = (cat) => cat && catById(cat) && !baseReads[cat] && !(Date.now() - baseTry[cat] < 5000); // 방금 실패했으면 다시 기다리지 않아요
+  const articlesIn = (cat) => Object.values(S.articles).concat(baseReads[cat] || []).filter((a) => a.cat === cat).sort((x, y) => (x.level - y.level) || (y.created - x.created));
 
   function articleCard(a) {
     const c = catById(a.cat);
@@ -207,7 +221,7 @@
       <div class="ac-top">${lvlTag(a.level)}<span class="ac-genre">${esc(a.genre || LEVELS[a.level]?.en || "")}</span>${S.read[a.id] ? `<span class="ac-done">✓ 읽음</span>` : ""}</div>
       <div class="ac-title">${esc(a.title)}</div>
       ${a.subtitle ? `<div class="ac-sub">${esc(a.subtitle)}</div>` : ""}
-      <div class="ac-meta">${c ? c.icon + " " + esc(c.ko) + " · " : ""}${wordCount(a)} words${a.source === "import" ? " · 내가 가져온 글" : a.source === "seed" ? " · 샘플" : ""}</div>
+      <div class="ac-meta">${c ? c.icon + " " + esc(c.ko) + " · " : ""}${wordCount(a)} words${a.source === "import" ? " · 내가 가져온 글" : a.source === "seed" ? " · 샘플" : a.source === "base" ? " · 기본 글" : ""}</div>
     </a>`;
   }
 
@@ -225,6 +239,13 @@
     $$(".tabbar a").forEach((a) => { a.classList.toggle("active", a.dataset.tab === tab); if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     document.body.dataset.page = parts[0] || "home";
     window.scrollTo(0, 0);
+    const need = parts[0] === "cat" ? parts[1] : baseCat(parts[0] === "read" ? parts[1] : parts[0] === "write" && parts[1] === "history" ? (S.writings[+parts[2]] || {}).articleId : "");
+    if (needReads(need)) {
+      const at = location.hash;
+      view.innerHTML = loading("글을 불러오는 중…");
+      loadReads(need).then(() => { if (location.hash === at) route(); });
+      return;
+    }
     try {
       switch (parts[0]) {
         case "": home(); break;
@@ -274,7 +295,11 @@
 
   /* ================= HOME (카테고리) ================= */
   function home() {
-    const recent = Object.values(S.articles).filter((a) => a.source !== "seed" || S.read[a.id]).sort((x, y) => (S.read[y.id] || y.created) - (S.read[x.id] || x.created)).slice(0, 3);
+    const readBase = Object.keys(S.read).filter(baseCat).sort((x, y) => S.read[y] - S.read[x]).slice(0, 3);
+    const recentHtml = () => {
+      const recent = Object.values(S.articles).filter((a) => a.source !== "seed" || S.read[a.id]).concat(readBase.map(artOf).filter(Boolean)).sort((x, y) => (S.read[y.id] || y.created) - (S.read[x.id] || x.created)).slice(0, 3);
+      return recent.length ? `<div class="section-title">최근 읽기 자료</div><div class="art-list">${recent.map(articleCard).join("")}</div>` : "";
+    };
     const readN = Object.keys(S.read).length;
     view.innerHTML = `
       <div class="page-head home-head">
@@ -291,12 +316,14 @@
       <div class="section-title">분야 <small>${CATS.length}개</small></div>
       <div class="cat-grid">
         ${CATS.map((c) => {
-          const n = articlesIn(c.id).length;
+          const n = articlesIn(c.id).length + (baseReads[c.id] ? 0 : BASE_N);
           return `<a class="cat-card" href="#/cat/${c.id}"><span class="cc-ico">${c.icon}</span><span class="cc-en">${esc(c.en)}</span><span class="cc-ko">${esc(c.ko)}${n ? ` · ${n}편` : ""}</span></a>`;
         }).join("")}
       </div>
-      ${recent.length ? `<div class="section-title">최근 읽기 자료</div><div class="art-list">${recent.map(articleCard).join("")}</div>` : ""}
+      <div id="recent">${recentHtml()}</div>
       <a class="import-card" href="#/import"><span class="ic-ico">📋</span><span><b>내가 찾은 글로 공부하기</b><span class="small muted">뉴스·논문 텍스트를 붙여 넣으면 같은 방식으로 분석해요</span></span><span class="ic-arrow">›</span></a>`;
+    const miss = [...new Set(readBase.map(baseCat))].filter(needReads);
+    if (miss.length) Promise.all(miss.map(loadReads)).then(() => { if ($("#recent")) $("#recent").innerHTML = recentHtml(); });
   }
 
   // 홈: 오늘 밀린 복습을 한 번에 갈 수 있게
@@ -321,7 +348,41 @@
   }
   const dayWords = () => S.settings.dayWords || LS_N.words;
   const lessonDays = () => Object.keys(S.lessons).sort().reverse();
-  const lessonCat = () => CATS[(Math.floor(Date.parse(dayStr()) / 864e5) * 7) % CATS.length]; // 매일 다른 분야
+  const catOn = (n) => CATS[((Math.floor(Date.parse(dayStr()) / 864e5) + n) * 7) % CATS.length]; // 매일 다른 분야
+  /* 다음 레슨 미리 만들기: 오늘 레슨을 한 단계라도 하면 뒤에서 하나 만들어 이 기기에 둬요 (쓸 때까지 남아 있어요) */
+  const NEXT = "mongle-next", NEXT_TRY = "mongle-next-try";
+  const nextLesson = () => { try { const n = JSON.parse(localStorage.getItem(NEXT)); return n && catById(n.cat) && n.data && n.data.words ? n : null; } catch (e) { return null; } };
+  const lessonCat = () => { const n = nextLesson(); return n && n.day !== dayStr() ? catById(n.cat) : catOn(0); };
+  let nextBusy = null;
+  async function prepNext(force) {
+    const day = dayStr(), today = S.lessons[day];
+    if (nextBusy || lessonBusy || nextLesson() || !today || !(today.step || today.done) || navigator.onLine === false) return;
+    const [d, n] = (localStorage.getItem(NEXT_TRY) || "").split("|"), tried = d === day ? +n : 0;
+    if (!force && tried >= 3) return; // 무료 한도를 아끼려고 하루 세 번까지만 저절로 시도해요
+    try { localStorage.setItem(NEXT_TRY, `${day}|${tried + 1}`); } catch (e) { return; }
+    const c = catOn(1).id === today.cat ? catOn(2) : catOn(1);
+    nextBusy = c; nextRefresh();
+    try {
+      const data = await lessonFromAI(c);
+      localStorage.setItem(NEXT, JSON.stringify({ day, cat: c.id, data }));
+    } catch (e) { console.warn("[next lesson]", e); if (force) toast("지금은 만들지 못했어요. 나중에 다시 해 볼게요"); }
+    finally { nextBusy = null; nextRefresh(); }
+  }
+  function nextHtml() {
+    const n = nextLesson(), c = n && catById(n.cat);
+    if (n) return `⚡ 다음 레슨을 미리 만들어 뒀어요<br><b>${c.icon} ${esc(c.ko)} · ${esc(n.data.title)}</b>`;
+    if (nextBusy) return `⏳ 다음 레슨(${esc(nextBusy.ko)})을 미리 만드는 중… 1~2분 걸려요. 앱을 열어 두세요.`;
+    const t = S.lessons[dayStr()];
+    return t && (t.step || t.done) ? `<button class="link-btn" data-prep>⚡ 다음 레슨 미리 만들기</button>` : "";
+  }
+  function nextRefresh() {
+    $$(".ls-nx").forEach((x) => { x.innerHTML = nextHtml(); x.hidden = !x.innerHTML; });
+    $$("[data-prep]").forEach((b) => (b.onclick = () => (navigator.onLine === false ? toast("인터넷이 연결되면 만들 수 있어요") : prepNext(true))));
+  }
+  const lessonFromAI = (c) => {
+    const past = lessonDays().map((d) => S.lessons[d]);
+    return AI.generateLesson({ category: c.en, avoidWords: past.flatMap((L) => L.words.map((w) => w.word)).slice(0, 160), avoidTitles: past.filter((L) => L.src === "ai").map((L) => L.title).slice(0, 20) });
+  };
   const lessonDesc = (L) => `${(L.review || []).length ? `복습 ${L.review.length} · ` : ""}단어 ${L.words.length} · 문장 ${L.sentences.length} · 표현 ${L.expressions.length + L.upgrades.length}${(L.passage || []).length ? " · 읽기" : ""} · 퀴즈 · 영작 · 쓰기`;
 
   // AI 없이 쓰는 영작 문장: 반은 문장 패턴, 반은 그 분야 단어 예문
@@ -395,12 +456,16 @@
     const pool = (await loadVocab(c.id)).list.filter((v) => v.example);
     // 처음 보는 단어 먼저, 모자라면 자주 틀린 단어 → 덜 익힌 단어 → 익힌 단어
     const rank = (v) => { const k = norm(v.word); return !seenW.has(k) && !S.vstats[k] ? 0 : weak(k) ? 1 : mastered(k) ? 3 : 2; };
-    const words = shuffle(pool).sort((a, b) => rank(a) - rank(b)).slice(0, dayWords());
+    // 글: 안 읽은 것부터, 지난 레슨에 나온 글은 뒤로. 글에 나오는 단어를 먼저 골라요
+    const seenR = new Set(past.map((L) => L.rid)), late = (a) => (S.read[a.id] ? 2 : 0) + (seenR.has(a.id) ? 1 : 0);
+    const read = shuffle(await loadReads(c.id)).sort((a, b) => late(a) - late(b))[0], txt = read ? textOf(read) : "";
+    const inText = new Set(read ? pool.filter((v) => blankOf(txt, v.word)).map((v) => v.word) : []);
+    const words = shuffle(pool).sort((a, b) => rank(a) - rank(b) || inText.has(b.word) - inText.has(a.word)).slice(0, dayWords());
     const qi = Math.floor(Math.random() * LESSON_BANK.prompts.length), [q, qKo] = LESSON_BANK.prompts[qi];
     const pats = fresh(LESSON_BANK.sentences, (x) => x[0], used((L) => L.sentences.map((x) => x.en)), LS_N.sentences);
     return {
       compose: bankCompose(pool, LS_N.compose, pats.map((x) => x[0])),
-      title: c.en, title_ko: c.ko, src: "bank", passage: [],
+      title: read ? read.title : c.en, title_ko: read ? read.subtitle : c.ko, src: "bank", rid: read ? read.id : "", passage: read ? read.paragraphs.flat().map(([en, ko]) => ({ en, ko })) : [],
       words: words.map(({ word, pos, ko, example, example_ko }) => ({ word, pos, ko, example, example_ko, v: 1 })),
       sentences: pats.map(([en, ko, pattern, explain]) => ({ en, ko, pattern, explain })),
       expressions: shuffle(PHRASES).slice(0, LS_N.expressions / 2).flatMap((g) => fresh(g.items, (x) => x[0], seenE, 2).map(([phrase, ko, example]) => ({ phrase, ko, example, g: g.id }))),
@@ -413,6 +478,7 @@
     const have = new Set(data.words.map((w) => norm(w.word)));
     const out = Object.assign({}, data, { words: data.words.concat(b.words.filter((w) => !have.has(norm(w.word)))).slice(0, dayWords()) });
     if (!(out.compose || []).length) out.compose = b.compose;
+    if (!(out.passage || []).length) Object.assign(out, { passage: b.passage, rid: b.rid, ptitle: b.title });
     if (!out.prompt) Object.assign(out, { prompt: b.prompt, prompt_ko: b.prompt_ko, model: b.model });
     return out;
   }
@@ -453,18 +519,18 @@
   let lessonBusy = null; // 만드는 중인 분야
   async function makeLesson(c, bank) {
     const day = dayStr(), run = (lessonBusy = { c });
-    const past = lessonDays().map((d) => S.lessons[d]);
+    const ready = nextLesson(), use = !bank && ready && ready.cat === c.id;
     lessonRefresh();
     try {
       let data;
       if (!bank) {
-        try { data = await AI.generateLesson({ category: c.en, avoidWords: past.flatMap((L) => L.words.map((w) => w.word)).slice(0, 160), avoidTitles: past.filter((L) => L.src === "ai").map((L) => L.title).slice(0, 20) }); }
+        try { data = use ? ready.data : await lessonFromAI(c); }
         catch (e) { console.warn("[lesson]", e); if (lessonBusy === run) toast("AI를 쓸 수 없어서 기본 레슨을 준비했어요"); }
       }
       const b = await bankLesson(c);
       data = data ? fillLesson(data, b) : b;
       const review = await reviewWords();
-      if (lessonBusy === run) putLesson(day, c, data, review); // 그 사이 기본 레슨을 골랐으면 버려요
+      if (lessonBusy === run) { putLesson(day, c, data, review); if (use) localStorage.removeItem(NEXT); } // 그 사이 기본 레슨을 골랐으면 버려요
     } finally { if (lessonBusy === run) { lessonBusy = null; lessonRefresh(); } } // 버려진 요청은 화면을 건드리지 않아요
   }
   const lessonRefresh = () => { if (/^#\/lesson\/?$/.test(location.hash)) route(); };
@@ -489,7 +555,10 @@
     if (i < 0) return lessonHome(L, day, steps);
     const next = (how) => {
       const cur = S.lessons[day]; if (!cur) return (location.hash = "#/lesson");
-      const d = didOf(cur); d[step] = how === "skip" && d[step] !== 1 ? "skip" : 1; cur.step = Object.keys(d).length; save();
+      const d = didOf(cur); d[step] = how === "skip" && d[step] !== 1 ? "skip" : 1; cur.step = Object.keys(d).length;
+      if (step === "passage" && cur.rid && !S.read[cur.rid]) S.read[cur.rid] = Date.now(); // 다음엔 다른 글이 나오게
+      save();
+      if (day === dayStr()) prepNext();
       location.hash = `#/lesson/${day}/${i + 1 < steps.length ? steps[i + 1][0] : "done"}`;
     };
     const frame = (title, desc, body, label = "다음") => {
@@ -545,7 +614,7 @@
       bindNoteBtns(view, src);
     } else if (step === "passage") {
       const vocab = L.words.map((w) => ({ word: w.word }));
-      frame("📰 " + esc(L.title), "오늘 배운 단어가 글 속에서 어떻게 쓰이는지 보세요. 문장을 누르면 해석이 나와요.", `
+      frame("📰 " + esc(L.ptitle || L.title), L.passage.some((x) => vocab.some((v) => blankOf(x.en, v.word))) ? "오늘 배운 단어가 글 속에서 어떻게 쓰이는지 보세요. 문장을 누르면 해석이 나와요." : "오늘 분야의 글이에요. 먼저 영어로 읽고, 문장을 누르면 해석이 나와요.", `
         <div class="card ls-read">${L.passage.map((x) => `<div class="ls-line"><span>${markWords(x.en, vocab)}</span><div class="small muted ls-lko">${esc(x.ko || "")}</div></div>`).join("")}</div>
         <div class="row" style="gap:8px;margin-top:12px">${sayBtn(L.passage.map((x) => x.en).join(" "))}<button class="tog" id="lsKo">전체 해석</button></div>`, after);
       $$(".ls-line").forEach((x) => (x.onclick = () => x.classList.toggle("open")));
@@ -594,15 +663,18 @@
         <div class="small muted">오늘의 분야 (바꿔도 돼요)</div>
         ${catSelect("lsCat", lessonCat().id)}
         ${lessonOpts()}
+        <div class="notice" id="lsReady" hidden></div>
         <button class="btn btn-block" id="lsGo">레슨 시작하기</button>
       </div>${pastLessons()}`;
     bindLessonOpts();
+    const rd = nextLesson(), showReady = () => { const on = rd && rd.cat === $("#lsCat").value; $("#lsReady").hidden = !on; if (on) $("#lsReady").innerHTML = `⚡ 미리 만들어 둔 레슨이 바로 열려요<br><b>${esc(rd.data.title)}</b>`; };
+    $("#lsCat").onchange = showReady; showReady();
     $("#lsGo").onclick = () => makeLesson(catById($("#lsCat").value));
   }
   const stepInfo = (L, k) => ({
     review: () => `지난 단어 ${(L.review || []).length}개`, fix: () => `틀렸던 문장 ${(L.fix || []).length}개`,
     words: () => `${L.words.length}개${L.setAt ? ` · ${L.setAt + 1}번째 세트` : ""}`, sentences: () => `고급 구문 ${L.sentences.length}개`,
-    expressions: () => `${L.expressions.length + L.upgrades.length}개`, passage: () => "오늘 단어가 들어간 글",
+    expressions: () => `${L.expressions.length + L.upgrades.length}개`, passage: () => `${L.passage.length}문장 글`,
     listen: () => "섀도잉 · 받아쓰기", quiz: () => "오늘 배운 것 확인", compose: () => `한국어 → 영어 ${(L.compose || []).length}문장${L.cpAt ? ` · ${L.cpAt + 1}번째` : ""}`,
     speak: () => "2분 · 1분 30초 · 1분", write: () => "질문에 3~5문장으로",
   }[k] || (() => ""))();
@@ -614,9 +686,10 @@
       <div class="tf-types">${steps.map(([k, ic, n]) => `<a class="tf-type ls-step${did[k] || L.done ? " ok" : k === steps[at][0] ? " now" : ""}" href="#/lesson/${day}/${k}"><span class="tf-ico">${ic}</span><span><b>${n}</b><span class="small muted">${stepInfo(L, k)}</span></span><span class="small muted">${did[k] === "skip" ? "건너뜀" : L.done || did[k] ? "✓" + (k === "quiz" && L.score ? ` ${L.score[0]}/${L.score[1]}` : "") : ""}</span><span class="ic-arrow">›</span></a>`).join("")}</div>
       <div class="dock"><a class="btn btn-block" href="#/lesson/${day}/${L.done ? steps[0][0] : steps[at][0]}">${L.done ? "처음부터 다시 보기" : L.step ? "이어서 하기" : "시작하기"}</a></div>
       <div style="margin-top:14px">${oralHtml()}</div>
+      ${today ? `<div class="notice ls-nx" hidden></div>` : ""}
       ${today ? `<details class="hint-box" style="margin-top:14px"><summary>🔄 새 레슨 만들기 (분야·단어 수 바꾸기)</summary><div class="stack" style="margin-top:8px">${catSelect("lsCat", L.cat)}${lessonOpts().replace(oralHtml(), "")}<button class="btn btn-ghost btn-block" id="lsNew">✨ 새로 만들기</button><p class="small muted">지금 레슨은 새 레슨으로 바뀌어요.</p></div></details>` : ""}
       ${pastLessons(day)}`;
-    bindLessonOpts(true);
+    bindLessonOpts(true); nextRefresh();
     if (today) $("#lsNew").onclick = () => {
       if (L.step && !confirm("오늘 하던 레슨이 새 레슨으로 바뀌어요. 계속할까요?")) return;
       const c2 = catById($("#lsCat").value);
@@ -939,6 +1012,7 @@
     const due = Object.values(S.saved).filter((w) => (w.due || 0) <= Date.now()).length;
     view.innerHTML = `${back("#/lesson/" + day, "레슨")}
       <div class="card center" style="margin-top:14px"><div style="font-size:48px">🎉</div><h2 style="margin-top:6px">레슨 완료!</h2><p class="muted small" style="margin-top:4px">🔥 ${streakNow()}일 연속 · ${L.score ? `퀴즈 ${L.score[0]}/${L.score[1]} · ` : ""}단어 ${L.words.length}개를 봤어요</p>${Object.keys(L.miss || {}).length ? `<p class="small" style="margin-top:6px">🔁 틀린 단어 ${Object.keys(L.miss).length}개는 내 단어장에 담았고, 내일 레슨에 다시 나와요</p>` : ""}<p class="small muted" style="margin-top:4px">맞힌 단어도 3일·7일·16일 뒤에 짧게 확인해요</p></div>
+      ${day === dayStr() ? `<div class="notice ls-nx" style="margin-top:12px" hidden></div>` : ""}
       <div class="section-title">더 해 볼까요?</div>
       <div class="tf-types">
         ${due ? `<a class="tf-type" href="#/vocab/review"><span class="tf-ico">🃏</span><span><b>지난 단어 복습</b><span class="small muted">오늘 복습할 단어 ${due}개</span></span><span class="ic-arrow">›</span></a>` : ""}
@@ -946,6 +1020,7 @@
         <a class="tf-type" href="#/cat/${esc(L.cat)}"><span class="tf-ico">📰</span><span><b>이 분야 더 읽기</b><span class="small muted">레벨별 읽기 자료와 토론</span></span><span class="ic-arrow">›</span></a>
         <a class="tf-type" href="#/"><span class="tf-ico">🏠</span><span><b>홈으로</b><span class="small muted">내일 새 레슨이 준비돼요</span></span><span class="ic-arrow">›</span></a>
       </div>`;
+    nextRefresh(); if (day === dayStr()) prepNext();
   }
 
   /* ================= CATEGORY ================= */
@@ -957,15 +1032,14 @@
     view.innerHTML = `
       ${back("#/", "분야")}
       <div class="page-head"><div class="cat-hero">${c.icon}</div><h1>${esc(c.en)}</h1><p>${esc(c.ko)}</p></div>
-      <div class="card stack">
-        <b>새 읽기 자료 만들기</b>
+      <details class="card gen-box"${list.length ? "" : " open"}><summary>✨ 원하는 주제로 새 글 만들기</summary><div class="stack" style="margin-top:12px">
         <div class="level-list" id="lvList">
           ${[1, 2, 3, 4, 5].map((n) => `<button data-lv="${n}" class="${n === lv ? "on" : ""}">${lvlTag(n)}<span><b>${LEVELS[n].name}</b><span class="small muted">${esc(AI.LEVEL_SPEC[n].words)} words</span></span></button>`).join("")}
         </div>
         <input class="input" id="topic" placeholder="(선택) 원하는 주제 — 예: 서울의 전세 제도, AI와 저작권…" />
         <button class="btn btn-block" id="gen">✨ AI로 읽기 자료 만들기</button>
         <div id="genOut"></div>
-      </div>
+      </div></details>
       <div class="section-title">읽기 자료 <small>${list.length}편</small></div>
       <div class="art-list" id="artList">${list.length ? list.map(articleCard).join("") : `<div class="card center muted small">아직 자료가 없어요. 위에서 레벨을 골라 만들어 보세요.</div>`}</div>
       <a class="btn btn-ghost btn-block" style="margin-top:16px" href="#/vocab/cat/${c.id}">📖 ${esc(c.ko)} 전문 어휘 보기</a>`;
@@ -1059,7 +1133,7 @@
 
   let readerRefresh = null;
   function reader(id) {
-    const a = S.articles[id];
+    const a = artOf(id);
     if (!a) { view.innerHTML = `<div class="card center">자료를 찾지 못했어요. <a href="#/">처음으로</a></div>`; return; }
     const c = catById(a.cat);
     const sents = sentsOf(a);
@@ -1081,7 +1155,7 @@
     view.innerHTML = `
       ${back(c ? "#/cat/" + c.id : "#/", c ? c.ko : "홈")}
       <article class="reader">
-        <div class="r-meta">${lvlTag(a.level)} <span>${esc(a.genre || LEVELS[a.level].en)}</span> · <span>${wordCount(a)} words</span>${a.source === "ai" ? ` · <span title="AI가 쓴 학습용 글이에요. 수치·연구는 실제가 아닐 수 있어요">AI 작성</span>` : ""}</div>
+        <div class="r-meta">${lvlTag(a.level)} <span>${esc(a.genre || LEVELS[a.level].en)}</span> · <span>${wordCount(a)} words</span>${["ai", "base"].includes(a.source) ? ` · <span title="AI가 쓴 학습용 글이에요. 수치·연구는 실제가 아닐 수 있어요">AI 작성</span>` : ""}</div>
         <h1 class="r-title">${sentenceHtml(a.title, -1, [])}</h1>
         ${a.subtitle ? `<p class="r-sub">${sentenceHtml(a.subtitle, -2, [])}</p>` : ""}
         ${a.focus ? `<a class="focus-banner" href="#/vocab/word/${esc(a.cat || "-")}/${encodeURIComponent(a.focus.word)}">🎯 핵심 단어 <b>${esc(a.focus.word)}</b>${a.focus.ko ? `<span>${esc(a.focus.ko)}</span>` : ""}</a>` : ""}
@@ -1105,7 +1179,7 @@
         <a class="btn btn-block discuss-btn" href="#/read/${id}/discuss">${a.focus ? `🗣️ ‘${esc(a.focus.word)}’ 써 보며 AI와 토론하기` : "🗣️ Deep Discussion — 이 글로 AI와 토론하기"}</a>
         <div class="row" style="margin-top:14px;justify-content:center;gap:16px">
           <button class="link-btn" id="markRead">${S.read[id] ? "✓ 읽음으로 표시됨" : "읽음으로 표시"}</button>
-          <button class="link-btn danger" id="delArt">이 자료 삭제</button>
+          ${a.source === "base" ? "" : `<button class="link-btn danger" id="delArt">이 자료 삭제</button>`}
         </div>
       </div>`;
 
@@ -1139,7 +1213,7 @@
     $("#tPanel").onclick = () => openPanel(a, "sentence", null);
     $$(".after-card[data-go]").forEach((b) => (b.onclick = () => openPanel(a, b.dataset.go)));
     $("#markRead").onclick = (e) => { S.read[id] = Date.now(); save(); e.currentTarget.textContent = "✓ 읽음으로 표시됨"; toast("읽음으로 표시했어요"); };
-    $("#delArt").onclick = () => {
+    if ($("#delArt")) $("#delArt").onclick = () => {
       if (!confirm("이 읽기 자료와 분석 기록을 지울까요?")) return;
       delete S.articles[id]; delete S.analysis[id]; delete S.read[id]; delete S.discuss[id];
       forget("art", id);
@@ -1406,7 +1480,7 @@
 
   /* ================= 요약 · 의견 쓰기 ================= */
   function writeAbout(id, kind) {
-    const a = S.articles[id];
+    const a = artOf(id);
     if (!a) return home();
     const isSum = kind === "summary";
     const an = S.analysis[id];
@@ -1485,7 +1559,8 @@
       for (const { kind, date } of wait) {
         const find = () => S.writings.find((x) => x.kind === kind && x.date === date && x.result && x.result.pending);
         const w = find(); if (!w) continue;
-        const a = w.articleId && S.articles[w.articleId];
+        if (needReads(baseCat(w.articleId))) await loadReads(baseCat(w.articleId));
+        const a = w.articleId && artOf(w.articleId);
         const r = kind === "compose" ? await AI.reviewCompose({ ko: w.prompt, model: w.result.model, text: w.text }) : await AI.reviewWriting({ kind, text: w.text, prompt: w.ask || w.prompt, article: a ? { title: a.title, text: textOf(a) } : undefined });
         if (kind === "lesson" || kind === "speaking") r.band = "";
         const cur = find(); if (!cur) continue; // 기다리는 동안 지웠거나 다시 쓴 글
@@ -1621,7 +1696,7 @@
 
   /* ================= Deep Discussion ================= */
   function discussView(id) {
-    const a = S.articles[id];
+    const a = artOf(id);
     if (!a) return home();
     const an = S.analysis[id];
     if (!S.discuss[id]) {
@@ -2186,7 +2261,7 @@
       const hist = JSON.parse(localStorage.getItem(DAILY_HIST) || "[]");
       // 분야는 날마다 돌아가며, 최근 읽은 분야를 하나 섞어요
       const d = dayIndex() + (force ? Math.floor(Math.random() * 97) : 0);
-      const recent = Object.entries(S.read || {}).sort((a, b) => b[1] - a[1]).map(([id]) => S.articles[id] && S.articles[id].cat).filter(Boolean);
+      const recent = Object.entries(S.read || {}).sort((a, b) => b[1] - a[1]).map(([id]) => baseCat(id) || (S.articles[id] && S.articles[id].cat)).filter(Boolean);
       const cats = [recent[0] || CATS[d % CATS.length].id, CATS[(d * 7 + 5) % CATS.length].id, CATS[(d * 11 + 9) % CATS.length].id];
       const items = await Promise.all(DAILY_TYPES.map(async (type, k) => {
         const c = catById(cats[k]) || CATS[k];
@@ -2469,7 +2544,7 @@
   function historyView(i) {
     const w = S.writings[+i];
     if (!w) return writeView();
-    const a = w.articleId && S.articles[w.articleId];
+    const a = w.articleId && artOf(w.articleId);
     view.innerHTML = `${back("#/write", "Writing")}
       <div class="page-head"><h1>${KIND_KO[w.kind] || w.kind} 첨삭</h1><p>${new Date(w.date).toLocaleString()}${a ? " · " + esc(a.title) : ""}</p></div>
       ${w.task && TT[w.kind] ? `<div class="card tf-task">${taskHtml(w.kind, w.task)}</div>` : w.prompt ? `<div class="task">${esc(w.prompt)}</div>` : ""}
@@ -2526,7 +2601,7 @@
       <div class="card data-card">
         <p class="small muted" style="margin:0 0 12px">지금까지 공부한 기록이에요. 이 기기에 저장되고, 로그인하면 다른 기기와 자동으로 맞춰져요.</p>
         <div class="data-stats">
-          ${[["📖", Object.values(S.articles).filter(Boolean).length, "읽기 자료"], ["⭐", Object.keys(S.saved).length, "저장 단어"], ["📝", S.notes.length, "표현 노트"],
+          ${[["📖", Object.values(S.articles).filter(Boolean).length + CATS.length * BASE_N, "읽기 자료"], ["⭐", Object.keys(S.saved).length, "저장 단어"], ["📝", S.notes.length, "표현 노트"],
              ["✍️", S.writings.length, "첨삭 기록"], ["💬", Object.keys(S.discuss || {}).length, "토론"], ["🔥", streakNow(), "연속 학습일"]]
             .map(([i, n, l]) => `<div class="data-stat"><span class="ds-ico">${i}</span><b>${n}</b><span>${l}</span></div>`).join("")}
         </div>
@@ -2603,7 +2678,7 @@
       if (!confirm(Sync.verified() ? "읽기 자료·단어장·노트·첨삭·대화 기록을 로그인한 모든 기기에서 지울까요?" : "읽기 자료·단어장·노트·첨삭·대화 기록을 모두 지울까요?")) return;
       const keep = S.settings; S = Object.assign(structuredClone(DEFAULTS), { settings: keep, resetAt: Date.now(), _sync: S._sync });
       (window.SEED_ARTICLES || []).forEach((a) => (S.articles[a.id] = Object.assign({ created: 0, source: "seed" }, a)));
-      save(); updateStreak(); toast("모두 지웠어요"); route();
+      localStorage.removeItem(NEXT); save(); updateStreak(); toast("모두 지웠어요"); route();
     };
   }
 
@@ -2763,5 +2838,6 @@
   updateStreak();
   route();
   AI.warm();
+  setTimeout(prepNext, 6000); // 어제 못 만들었으면 다시
   if (window.Sync) startSync();
 })();

@@ -43,7 +43,7 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   // 듣기
   await p.evaluate((d) => (location.hash = `#/lesson/${d}/listen`), D); await p.waitForSelector("#lnMode"); await shot("shadow");
   await p.click("#lnMic"); await p.waitForSelector("#lnOut .ls-en"); assert.match(await p.innerText("#lnOut"), /% 일치/);
-  await p.click('[data-m="dict"]'); const en = L.sentences[0].en, ws = en.split(" ");
+  await p.click('[data-m="dict"]'); const en = L.passage[0].en, ws = en.split(" ");
   await p.fill("#lnText", ws.filter((_, i) => i !== 1).join(" ").toUpperCase()); await p.click("#lnCheck"); await shot("dict");
   assert.deepEqual(await p.locator("mark.miss").allInnerTexts(), [ws[1]]);
   for (let i = 0; i < 8; i++) await p.click("#lsNext");

@@ -17,6 +17,7 @@
 | `js/data/phrases.js` | Expression bank (academic phrases) |
 | `js/data/toefl.js` | `window.TOEFL` = {discussion: 8, email: 6, independent: 8} task bank |
 | `js/data/upgrade.js` | `window.UPGRADE`: 5 groups (verb 46, adj 34, noun 26, link 27, phrase 25 = 158), items `[plain, "up · up", ko nuance, example]` |
+| `js/data/reads/<id>.json` | 10 built-in texts per field (220), levels 1,1,2,2,2,3,3,3,4,4, 9 sentences with Korean each, loaded on demand |
 | `js/data/lesson.js` | `window.LESSON_BANK`: 60 advanced sentence patterns, discussion prompts with model answers, TOEFL answer skeletons, used when AI is unavailable |
 | `css/style.css` | Base styles (inherited from the earlier deutsch-app look) |
 | `css/depth.css` | Mongle-specific styles + responsive (768 / 1024 px) |
@@ -61,6 +62,8 @@
   - **Focus screens**: `focusBar(href,label,pct,text)` sets `body.focus` (tabbar hidden on phones, topbar shows exit + progress); `route()` clears it. Main buttons sit in `.dock` (sticky bottom; static while the button is `.btn-ghost`, i.e. not the main action yet). Quiz feedback `#fb` is sticky too.
   - **Resuming**: `drill` stores its remaining queue in `localStorage["mongle-drill"]` (this device, one at a time); `L.cpAt`, `L.lnAt`, `L.setAt` hold the compose/listen/word-set positions.
   - **Scroll memory**: the `hashchange` listener keeps `trail`/`spots` and restores the position only when returning to the previous screen.
+- **Built-in texts** (`loadReads(cat)`, ids `base-<cat>-<n>`, `source: "base"`): never copied into `S.articles` (size, sync); look any article up with `artOf(id)`. `route()` loads the field file first when a category, reader or writing-history screen needs it. They cannot be deleted. `bankLesson` picks an unread one (`L.rid`, marked read after the passage step). Keep the order in the files: ids depend on it.
+- **Next lesson** (`prepNext`): after the first finished step of today's lesson, one AI lesson for the next field is made in the background and kept in `localStorage["mongle-next"]` (this device only, until used). `lessonCat()` suggests its field; `makeLesson` uses it without calling AI. Up to 3 automatic tries a day (`mongle-next-try`), plus a manual button (`.ls-nx`).
 - **내 실수 노트** (`#/write/mistakes`, `/drill`): corrections from `S.writings` by type; `S.fixes["date|i"] = [ok, due]` schedules re-fixing after 3 then 7 days (tomorrow after a miss). Up to 5 are placed in the lesson's fix step. Speaking is excluded because of transcription errors.
 - **심화 영작** (`#/write/compose`, `composeView`): pick a field, 15 Korean sentences (`AI.composeItems`, fallback `bankCompose`), each corrected by `AI.reviewCompose` (score /10, corrections, upgrade, model answer) and saved in `S.writings` as kind `compose`.
 - **Offline / AI failure**: every writing review goes through `putWriting`; on error `keepForLater()` stores the text with `result.pending` and shows a model answer (compose, lesson), answer skeleton (TOEFL) or thesis + claims (summary, if analysed). `flushPending()` reviews up to 8 waiting texts on app start, on the `online` event, or from the button in 첨삭 기록. `AI.ask` fails immediately when `navigator.onLine` is false. sw.js caches all vocab JSON in the background after install. Lesson sizes: `LS_N` (bank) and the prompt in `generateLesson` (AI).

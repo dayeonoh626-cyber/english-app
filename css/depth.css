@@ -576,3 +576,6 @@ body { word-break: keep-all; overflow-wrap: break-word; } /* 한글이 단어 �
 .wr-top b { min-width: 0; overflow-wrap: anywhere; }
 .wr-top > .star, .wr-top > .speak-btn, .wr-top > .wr-go { flex: none; }
 @media (max-width: 767px) { .wr-top { gap: 6px; } .wr-go { padding: 0 9px; } }
+.gen-box > summary { cursor: pointer; font-weight: 700; min-height: 28px; }
+.ls-nx { margin-top: 14px; }
+.ls-nx .link-btn { padding: 0; }

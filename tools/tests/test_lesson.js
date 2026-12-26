@@ -78,9 +78,9 @@ const LESSON = {
     const L = Object.values((await S(pg)).lessons)[0];
     assert.equal(L.src, ai ? "ai" : "bank"); assert.equal(L.words.length, 50); assert.equal(new Set(L.words.map((w) => w.word)).size, 50); if (!ai) assert.deepEqual([L.sentences.length, L.expressions.length, L.upgrades.length, L.compose.length], [9, 12, 12, 12]); assert(L.model);
     await pg.click(".dock > a.btn");
-    for (const st of ["words", "sentences", "expressions", ...(ai ? ["passage"] : [])]) {
+    for (const st of ["words", "sentences", "expressions", "passage"]) {
       await pg.waitForFunction((s) => location.hash.endsWith(s), st); await pg.waitForTimeout(100);
-      if (st === "passage") { assert(await pg.locator(".ls-line mark").count() >= 12); await pg.locator(".ls-line").first().click(); }
+      if (st === "passage") { assert(await pg.locator(".ls-line mark").count() >= (ai ? 12 : 0)); await pg.locator(".ls-line").first().click(); }
       await noOverflow(st); await shot(st);
       if (st !== "words") { await pg.click("#lsNext"); continue; }
       for (let k = 0; k < 5; k++) {
