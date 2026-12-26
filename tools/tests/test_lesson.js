@@ -45,6 +45,13 @@ const LESSON = {
           order.forEach((k) => document.querySelector(`#lsCh button[data-k="${k}"]`).click());
         }, L.sentences.map((x) => x.en.trim().replace(/\s+/g, " ")));
         assert(await pg.locator("#lsBuilt.right").count(), "order answer"); if (shot) { await shot("order"); shot = null; }
+      } else if (await pg.locator("#sp").count()) {
+        await pg.evaluate(([L, bad]) => {
+          const lines = document.querySelector(".quiz-card").innerText.split("\n").map((x) => x.trim()), hint = document.querySelector(".q-hint").textContent.replace(/ /g, "");
+          const w = L.words.concat(L.review || []).find((x) => lines.includes(x.ko.trim().replace(/\s+/g, " ")) && x.word.replace(/[A-Za-z]/g, (c, k) => (k ? "_" : c)).replace(/ /g, "") === hint);
+          if (bad || !w) return document.querySelector("#giveup").click();
+          document.querySelector("#sp").value = w.word; document.querySelector("#spGo").click();
+        }, [L, wrongOne]);
       } else {
         assert.equal(await pg.locator(".choices button").count(), 4);
         const pick = await pg.evaluate(([L, wrongOne]) => {
@@ -65,7 +72,9 @@ const LESSON = {
     const pg = await newPage(vp, ai), shot = (n) => OUT && pg.screenshot({ path: `${OUT}/ls_${name}_${n}.png`, fullPage: true });
     const noOverflow = async (at) => assert(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "overflow " + at);
     await shot("home"); await pg.click(".ls-card"); await shot("start");
+    if (!ai) await pg.uncheck("#lsOral");
     await pg.click("#lsGo"); await pg.waitForSelector("#lsBank"); await pg.waitForSelector(".tf-types"); await shot("overview");
+    assert.equal(await pg.locator('.tf-type[href$="/speak"]').count(), ai ? 1 : 0);
     const L = Object.values((await S(pg)).lessons)[0];
     assert.equal(L.src, ai ? "ai" : "bank"); assert.equal(L.words.length, 50); assert.equal(new Set(L.words.map((w) => w.word)).size, 50); if (!ai) assert.deepEqual([L.sentences.length, L.expressions.length, L.upgrades.length, L.compose.length], [9, 12, 12, 12]); assert(L.model);
     await pg.click(".view > a.btn");
@@ -80,6 +89,7 @@ const LESSON = {
         await pg.click("#lsNext"); await drill(pg, L, 10); await noOverflow("drill"); if (!k) await shot("drill"); await pg.click("#lsNext"); await pg.waitForTimeout(60);
       }
     }
+    if (ai) { await pg.waitForSelector("#lnMode"); await pg.click("#lsPass"); }
     const QN = 15 + Math.min(5, L.expressions.length) + Math.min(5, L.upgrades.length) + Math.min(5, L.sentences.length);
     await pg.waitForSelector(".quiz-card"); await shot("quiz"); await noOverflow("quiz"); await drill(pg, L, QN, shot);
     await pg.waitForSelector(".score-big"); await pg.click("#lsNext");
@@ -89,6 +99,7 @@ const LESSON = {
       await pg.waitForSelector("#cp .model"); assert.equal(await pg.locator("#cpShow").count(), 0); assert.equal(await pg.locator("#cp .review").count(), i < n - 1 ? 1 : 0); assert.equal(await pg.locator("#cp .band").count(), ai && i < n - 1 ? 1 : 0);
       if (!i) await shot(tag); await noOverflow(tag); await pg.click("#cpNext"); } };
     await compose(L.compose.length, "compose");
+    if (ai) { await pg.waitForSelector("#spGo2"); await pg.click("#lsPass"); }
     await pg.waitForSelector("#lsBox textarea");
     await pg.fill("#lsBox textarea", `I think ${L.words[0].word} matters a great deal because people want something real today.`);
     assert(await pg.locator("#lsT span.on").count() >= 1); await pg.click("#lsBox .send-btn"); await pg.waitForSelector(".review");

@@ -121,6 +121,9 @@ window.Sync = (function () {
     for (const d in out.lessons || {}) if (!ls[d] || far(out.lessons[d]) >= far(ls[d])) ls[d] = out.lessons[d];
     out.lessons = {};
     Object.keys(ls).sort().slice(-14).forEach((d) => { out.lessons[d] = ls[d]; });
+    // 맞힌 단어 확인 일정·실수 다시 고치기: 더 많이 진행한 쪽
+    const later = (a, b, f) => { const m = Object.assign({}, b || {}); for (const k in a || {}) if (!m[k] || f(a[k]) >= f(m[k])) m[k] = a[k]; return m; };
+    out.srs = later(out.srs, o.srs, (e) => e.d); out.fixes = later(out.fixes, o.fixes, (e) => e[1]);
     const unionBy = (a = [], b = [], key) => { const seen = new Set(a.map(key)); return a.concat(b.filter((x) => !seen.has(key(x)))); };
     out.notes = unionBy(out.notes, o.notes, (n) => n.phrase).sort((x, y) => y.date - x.date);
     out.writings = unionBy(out.writings, o.writings, (w) => w.kind + "|" + w.date).sort((x, y) => x.date - y.date);

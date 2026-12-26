@@ -513,3 +513,11 @@
 @media (min-width: 1024px) { .wr-top { flex-wrap: wrap; } .wr-top b { flex: 1 0 100%; } }
 .cp-ko { font-size: 18px; font-weight: 650; line-height: 1.6; word-break: keep-all; }
 .review .model mark { background: var(--mint-soft); color: inherit; border-radius: 4px; padding: 0 2px; }
+.ls-skip { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 20px; margin-top: 16px; }
+.ls-oral { gap: 8px; font-weight: 650; font-size: 14.5px; cursor: pointer; }
+.ls-oral input { width: 20px; height: 20px; accent-color: var(--ink); }
+mark.miss { background: var(--berry-soft); color: var(--berry); border-radius: 4px; padding: 0 3px; }
+.sp-rounds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sp-rounds > div { display: flex; flex-direction: column; background: var(--bg-soft); border: 1.5px solid transparent; border-radius: 10px; padding: 8px; font-size: 13px; min-width: 0; }
+.sp-rounds > div.on { border-color: var(--ink); background: #fff; }
+.sp-time { text-align: center; font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.2; }
