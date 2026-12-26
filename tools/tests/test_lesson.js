@@ -4,10 +4,10 @@ const assert = require("assert");
 const OUT = process.argv[2], PART = process.argv[3], // PART: ai | bank | cats (없으면 전부)
    BASE = "http://localhost:8765/";
 const W = [["vernacular", "The vernacular style survived."], ["provenance", "Its provenance is unclear."], ["tactile", "It has a tactile quality."], ["commodify", "Brands commodified the craft."], ["patina", "The patina deepened."], ["tacit knowledge", "Tacit knowledge is hard to teach."]];
-W.push(...["ornament", "austerity", "lineage", "obsolete", "resonance", "bespoke"].map((w) => [w, `The word ${w} appears here.`]));
+W.push(...["ornament", "austerity", "lineage", "obsolete", "resonance", "bespoke"].map((w, i) => [w, `Scholars often discuss ${w} in chapter number ${i + 1} of the book.`]));
 const LESSON = {
   title: "Why imperfection sells", title_ko: "불완전함이 팔리는 이유",
-  words: W.map(([word, example], i) => ({ word, pos: "n.", ko: "뜻" + i, nuance: "주로 격식 있는 글에 써요.", example, example_ko: "예문 해석" })),
+  words: W.map(([word, example], i) => ({ word, pos: "n.", ko: `뜻${i}번`, nuance: "주로 격식 있는 글에 써요.", example, example_ko: "예문 해석" })),
   sentences: ["Not only does the craft survive, but it also thrives in cities today.", "What buyers want is not perfection but a trace of the hand.", "Had machines replaced makers, the market might have vanished."].map((en) => ({ en, ko: "문장 해석", pattern: "Not only A but also B", explain: "도치 구문" })),
   expressions: ["That said, …", "a case in point", "by the same token", "It is worth noting that…"].map((phrase, i) => ({ phrase, ko: "표현" + i, example: phrase + " example.", example_ko: "해석" })),
   upgrades: ["get", "show", "big", "use"].map((plain, i) => ({ plain, ups: [["obtain", "demonstrate", "substantial", "employ"][i]], ko: "뉘앙스", example: "x", example_ko: "y" })),
@@ -29,39 +29,66 @@ const LESSON = {
     return pg;
   };
   const S = (pg) => pg.evaluate(() => JSON.parse(localStorage.getItem("depth-english-v1")));
+  // 문제 풀기: 첫 문제만 일부러 틀리고 나머지는 맞혀요 → 틀린 문제가 두 번 더 나와야 해요
+  const drill = async (pg, L, n, shot) => {
+    let seen = 0, retries = 0;
+    for (; seen < 200; seen++) {
+      await pg.waitForSelector(".quiz-card, .score-big");
+      if (await pg.locator(".score-big").count()) break;
+      const wrongOne = seen === 0;
+      if (/다시 ·/.test(await pg.innerText(".q-label"))) retries++;
+      if (await pg.locator("#lsCh").count()) {
+        await pg.evaluate((ens) => {
+          const ps = [...document.querySelectorAll("#lsCh button")].map((b) => [b.dataset.k, b.textContent]);
+          const solve = (rest, left) => (!left.length ? (rest ? null : []) : left.reduce((f, p) => { if (f || !rest.startsWith(p[1])) return f; const t = solve(rest.slice(p[1].length).trim(), left.filter((x) => x !== p)); return t && [p[0], ...t]; }, null));
+          const order = ens.map((e) => solve(e, ps)).find(Boolean);
+          order.forEach((k) => document.querySelector(`#lsCh button[data-k="${k}"]`).click());
+        }, L.sentences.map((x) => x.en.trim().replace(/\s+/g, " ")));
+        assert(await pg.locator("#lsBuilt.right").count(), "order answer"); if (shot) { await shot("order"); shot = null; }
+      } else {
+        assert.equal(await pg.locator(".choices button").count(), 4);
+        const pick = await pg.evaluate(([L, wrongOne]) => {
+          const card = document.querySelector(".quiz-card").innerText, bs = [...document.querySelectorAll(".choices button")];
+          const W = L.words.concat(L.review || []);
+          const good = (o) => W.some((w) => (w.word === o && (card.includes(w.ko) || w.example.split(new RegExp(w.word.slice(0, -1) + "\\w*", "i")).some((f) => f.trim().length > 8 && card.includes(f.trim())))) || (w.ko === o && card.includes(w.word)))
+            || L.expressions.some((x) => x.phrase === o && card.includes(x.ko)) || L.upgrades.some((x) => x.ups[0] === o && card.split("\n").includes(x.plain));
+          const k = bs.findIndex((b) => good(b.dataset.w)); return wrongOne ? (k + 1) % 4 : Math.max(k, 0);
+        }, [L, wrongOne]);
+        await pg.evaluate((k) => document.querySelectorAll(".choices button")[k].click(), pick);
+      }
+      if (seen === 1) await pg.click("#nx"); else await pg.evaluate(() => document.querySelector("#nx").click()); // 한 번은 진짜 클릭으로
+    }
+    assert(retries >= 2, "wrong answer must come back twice"); assert(seen >= n + 2 && seen < 200);
+    return seen;
+  };
   const run = async (name, vp, ai) => {
     const pg = await newPage(vp, ai), shot = (n) => OUT && pg.screenshot({ path: `${OUT}/ls_${name}_${n}.png`, fullPage: true });
     const noOverflow = async (at) => assert(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "overflow " + at);
     await shot("home"); await pg.click(".ls-card"); await shot("start");
     await pg.click("#lsGo"); await pg.waitForSelector("#lsBank"); await pg.waitForSelector(".tf-types"); await shot("overview");
     const L = Object.values((await S(pg)).lessons)[0];
-    assert.equal(L.src, ai ? "ai" : "bank"); assert.equal(L.words.length, 12); if (!ai) assert.deepEqual([L.sentences.length, L.expressions.length, L.upgrades.length, L.compose.length], [6, 8, 8, 8]); assert(L.model);
+    assert.equal(L.src, ai ? "ai" : "bank"); assert.equal(L.words.length, 50); assert.equal(new Set(L.words.map((w) => w.word)).size, 50); if (!ai) assert.deepEqual([L.sentences.length, L.expressions.length, L.upgrades.length, L.compose.length], [9, 12, 12, 12]); assert(L.model);
     await pg.click(".view > a.btn");
     for (const st of ["words", "sentences", "expressions", ...(ai ? ["passage"] : [])]) {
       await pg.waitForFunction((s) => location.hash.endsWith(s), st); await pg.waitForTimeout(100);
-      if (st === "passage") { assert.equal(await pg.locator(".ls-line mark").count(), 12); await pg.locator(".ls-line").first().click(); }
-      await noOverflow(st); await shot(st); await pg.click("#lsNext");
+      if (st === "passage") { assert(await pg.locator(".ls-line mark").count() >= 12); await pg.locator(".ls-line").first().click(); }
+      await noOverflow(st); await shot(st);
+      if (st !== "words") { await pg.click("#lsNext"); continue; }
+      for (let k = 0; k < 5; k++) {
+        assert.equal(await pg.locator(".wr").count(), 10); assert.match(await pg.innerText("h1"), new RegExp(`${k + 1}/5`));
+        if (k > 1) { await pg.click("#lsSkip"); await pg.waitForTimeout(60); continue; }
+        await pg.click("#lsNext"); await drill(pg, L, 10); await noOverflow("drill"); if (!k) await shot("drill"); await pg.click("#lsNext"); await pg.waitForTimeout(60);
+      }
     }
-    const QN = Math.min(8, L.words.length) + Math.min(4, L.expressions.length) + Math.min(4, L.upgrades.length) + Math.min(4, L.sentences.length);
-    for (let i = 0; i < QN; i++) {
-      await pg.waitForSelector(".quiz-card");
-      if (await pg.locator("#lsCh").count()) {
-        if (i === QN - 1) await shot("order");
-        const en = L.sentences.map((x) => x.en);
-        const ps = await pg.locator("#lsCh button").allInnerTexts();
-        const right = en.find((e) => ps.every((p) => e.includes(p)));
-        for (let rest = right; rest; ) { const p = (await pg.locator("#lsCh button").allInnerTexts()).filter((x) => rest.startsWith(x)).sort((a, c) => c.length - a.length)[0]; await pg.locator("#lsCh button", { hasText: p }).first().click(); rest = rest.slice(p.length).trim(); }
-        assert(await pg.locator("#lsBuilt.right").count(), "order answer");
-      } else { assert.equal(await pg.locator(".choices button").count(), 4); if (i === 0) await shot("quiz"); await pg.locator(".choices button").first().click(); }
-      await noOverflow("quiz"); await pg.click("#nx");
-    }
+    const QN = 15 + Math.min(5, L.expressions.length) + Math.min(5, L.upgrades.length) + Math.min(5, L.sentences.length);
+    await pg.waitForSelector(".quiz-card"); await shot("quiz"); await noOverflow("quiz"); await drill(pg, L, QN, shot);
     await pg.waitForSelector(".score-big"); await pg.click("#lsNext");
     const compose = async (n, tag) => { for (let i = 0; i < n; i++) {
       await pg.waitForFunction((t) => document.querySelector("#cp")?.innerText.startsWith(t), `${i + 1} / ${n}`);
       if (i === n - 1) { await pg.click("#cpShow"); } else { await pg.fill("#cp textarea", "This is my own English sentence."); await pg.click("#cp .send-btn"); }
       await pg.waitForSelector("#cp .model"); assert.equal(await pg.locator("#cpShow").count(), 0); assert.equal(await pg.locator("#cp .review").count(), i < n - 1 ? 1 : 0); assert.equal(await pg.locator("#cp .band").count(), ai && i < n - 1 ? 1 : 0);
       if (!i) await shot(tag); await noOverflow(tag); await pg.click("#cpNext"); } };
-    await compose(8, "compose");
+    await compose(L.compose.length, "compose");
     await pg.waitForSelector("#lsBox textarea");
     await pg.fill("#lsBox textarea", `I think ${L.words[0].word} matters a great deal because people want something real today.`);
     assert(await pg.locator("#lsT span.on").count() >= 1); await pg.click("#lsBox .send-btn"); await pg.waitForSelector(".review");
@@ -69,13 +96,19 @@ const LESSON = {
     await noOverflow("write"); await shot("write");
     await pg.click("#lsNext"); await pg.waitForTimeout(200); await shot("done");
     const s = await S(pg), D = Object.values(s.lessons)[0];
-    assert(D.done && D.score[1] === QN); assert.equal(Object.keys(s.saved).length, 12); assert.equal(s.streak.count, 1); assert.equal(s.writings.at(-1).kind, "lesson"); assert.equal(s.writings.length, 8);
+    assert(D.done && D.score[1] === QN); const miss = Object.keys(D.miss); assert(miss.length >= 2 && miss.every((k) => s.saved[k] && s.saved[k].due <= new Date().setHours(24, 0, 0, 0))); assert.equal(s.streak.count, 1); assert.equal(s.writings.at(-1).kind, "lesson"); assert.equal(s.writings.length, L.compose.length);
     await pg.goto(BASE + "#/"); await pg.waitForTimeout(200); assert.match(await pg.innerText(".ls-card"), /완료/);
-    await pg.goto(BASE + "#/write/compose"); await pg.click("#cpGo"); await compose(ai ? 8 : 10, "wcompose"); await pg.waitForSelector("#cpGo");
+    await pg.goto(BASE + "#/write/compose"); await pg.click("#cpGo"); await compose(ai ? 8 : 15, "wcompose"); await pg.waitForSelector("#cpGo");
     if (ai) { await pg.goto(BASE + "#/write/history/0"); await pg.waitForSelector(".review .band"); }
     // 새로고침·지난 레슨·동기화 합치기
     const m = await pg.evaluate(() => Sync.merge({ lessons: { "2026-01-01": { step: 1 } } }, { lessons: { "2026-01-01": { step: 3 }, "2026-01-02": { step: 0 } } }).lessons);
     assert.deepEqual(m, { "2026-01-01": { step: 3 }, "2026-01-02": { step: 0 } });
+    // 다음 날 레슨은 틀린 단어 복습부터, 한 번 맞혀도 내일 또 나와요
+    await pg.evaluate(() => { const s = JSON.parse(localStorage["depth-english-v1"]); s.lessons = {}; Object.values(s.saved).forEach((w) => (w.due -= 864e5)); localStorage["depth-english-v1"] = JSON.stringify(s); window.onbeforeunload = null; });
+    await pg.goto(BASE + "?2#/lesson"); await pg.click("#lsGo"); await pg.click("#lsBank", { timeout: 1500 }).catch(() => {}); await pg.waitForSelector(".tf-types");
+    const L2 = Object.values((await S(pg)).lessons)[0]; assert.deepEqual(L2.review.map((w) => w.word.toLowerCase()).sort(), miss.sort());
+    await pg.click(".view > a.btn"); await drill(pg, L2, miss.length); await shot("review");
+    const sv = (await S(pg)).saved; assert(miss.every((k) => sv[k].due < Date.now() + 864e5));
     console.log(name, "OK");
   };
   if (!PART || PART === "ai") await run("ai", { width: 390, height: 844 }, true);
@@ -90,7 +123,7 @@ const LESSON = {
   for (const id of await pg.evaluate(() => CATEGORIES.map((c) => c.id))) {
     await pg.click(".hint-box summary"); await pg.selectOption("#lsCat", id); await pg.click("#lsNew"); await pg.click("#lsBank");
     await pg.waitForSelector(".tf-types"); const L = Object.values((await S(pg)).lessons)[0];
-    assert(L.cat === id && L.words.length === 12 && L.words.every((w) => w.word && w.ko && w.example) && L.compose.length === 8 && L.expressions.every((x) => x.phrase) && L.upgrades.every((x) => x.ups[0]), id);
+    assert(L.cat === id && L.words.length === 50 && L.words.every((w) => w.word && w.ko && w.example) && L.compose.length === 12 && L.expressions.every((x) => x.phrase) && L.upgrades.every((x) => x.ups[0]), id);
   }
   // 인터넷 없이: 기본 영작 → 모범 답안 + 첨삭 대기 → 연결되면 자동 첨삭
   await pg.goto(BASE + "#/write/compose");

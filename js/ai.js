@@ -473,9 +473,9 @@ Give "plain" (the everyday English form), "ko" (Korean meaning) and "options": 3
     const { data } = await ask({
       system: `You write Korean-to-English composition drills for an advanced Korean learner. ${LEARNER}`,
       prompt: `Field: ${category}
-Write 10 Korean sentences for the learner to translate into advanced English, as they might appear in a serious discussion, column or paper in this field. Each should call for a different advanced structure (concession, inversion, cleft, participle clause, conditional, nominalisation, hedging…) and go from easier to harder. Do not invent statistics or studies.${avoid.length ? `\nDo not repeat ideas from: ${avoid.join(" / ")}` : ""}
+Write 15 Korean sentences for the learner to translate into advanced English, as they might appear in a serious discussion, column or paper in this field. Each should call for a different advanced structure (concession, inversion, cleft, participle clause, conditional, nominalisation, hedging…) and go from easier to harder. Do not invent statistics or studies.${avoid.length ? `\nDo not repeat ideas from: ${avoid.join(" / ")}` : ""}
 Return "items": ${COMPOSE_SPEC}. Check the Korean for spelling and naturalness.`,
-      schema: { items: [COMPOSE_ITEM] }, timeout: 60000, temperature: 0.9,
+      schema: { items: [COMPOSE_ITEM] }, timeout: 80000, temperature: 0.9,
     });
     const items = (data.items || []).filter((x) => x && x.ko && x.en);
     if (items.length < 5) throw friendly("PARSE", "문장이 덜 만들어졌어요. 다시 시도해 주세요.");
@@ -510,31 +510,44 @@ Return JSON:
     sentences: [{ en: "string", ko: "string", pattern: "string", explain: "string" }],
     expressions: [{ phrase: "string", ko: "string", example: "string", example_ko: "string" }],
     upgrades: [UP_ITEM],
-    passage: [{ en: "string", ko: "string" }],
-    compose: [COMPOSE_ITEM],
-    prompt: "string", prompt_ko: "string", model: "string",
   };
+  const PRACTICE_SCHEMA = { passage: [{ en: "string", ko: "string" }], compose: [COMPOSE_ITEM], prompt: "string", prompt_ko: "string", model: "string" };
+  // 양이 많아서 두 번에 나눠 만들어요: ① 단어·문장·표현 ② 그걸로 읽기·영작·쓰기. ②가 실패하면 앱이 기본 자료로 채워요
   async function generateLesson({ category, avoidWords = [], avoidTitles = [] }) {
-    const { data } = await ask({
-      system: `You design short daily lessons that move an advanced Korean learner from everyday English to C1–C2 academic and professional discussion. ${LEARNER}`,
-      prompt: `Field: ${category}
-Create ONE coherent daily lesson (about 40 minutes) built around a single specific, thought-provoking topic in this field.${avoidTitles.length ? ` Topics already covered (choose something different): ${avoidTitles.join("; ")}.` : ""}
-- "title": short English topic title; "title_ko": Korean translation.
-- "words": exactly 12 advanced words or collocations (C1–C2) needed to discuss the topic. "word" = dictionary form, "pos" (n./v./adj./adv./phr.), "ko" = short Korean meaning, "nuance" = Korean, one short sentence on usage, register or typical collocations, "example" = one natural sentence that contains the word, "example_ko".${avoidWords.length ? ` Do not use: ${avoidWords.join(", ")}.` : ""}
-- "sentences": exactly 6 sophisticated sentences (10–20 words) about the topic, each showing a different advanced structure (e.g. inversion, cleft sentence, participle clause, concession, conditional without if, nominalisation). "ko" = natural Korean translation, "pattern" = the reusable skeleton (e.g. "Not only does A …, but it also …"), "explain" = Korean, 1–2 sentences on how it works and when to use it.
-- "expressions": exactly 8 multi-word expressions for arguing, hedging, conceding or developing a point in discussion. "phrase", "ko" (Korean meaning; all eight must be clearly different), "example" (about the topic), "example_ko".
-- "upgrades": exactly 8 pairs: "plain" = everyday wording, "ups" = 1–2 precise academic alternatives (best first), "ko" = Korean meaning + nuance, "example" = a sentence using the first alternative in exactly that form, "example_ko".
-- "passage": a well-written short article of 11–14 sentences on the topic in the style of a quality magazine, naturally using at least 10 of the 12 words and at least 3 of the expressions. One entry per sentence: "en", "ko". Do not invent statistics, studies or quotations.
-- "compose": exactly 8 NEW sentences on the topic for a Korean-to-English composition drill, each reusing at least one of the words, expressions or sentence patterns above: ${COMPOSE_SPEC}.
-- "prompt": one open discussion question in English on the topic that the learner answers in 3–5 sentences; "prompt_ko": Korean translation; "model": a model answer to it (70–100 words, C1–C2) using several of the words and expressions above.
-Check every Korean sentence for spelling and naturalness.`,
-      schema: LESSON_SCHEMA, timeout: 100000, temperature: 0.8,
-    });
+    const system = `You design daily lessons that move an advanced Korean learner from everyday English to C1–C2 academic and professional discussion. ${LEARNER}`;
     const has = (list, ...keys) => (list || []).filter((x) => x && keys.every((k) => x[k] && x[k].length));
+    const { data } = await ask({
+      system,
+      prompt: `Field: ${category}
+Create the core language of ONE coherent daily lesson built around a single specific, thought-provoking topic in this field.${avoidTitles.length ? ` Topics already covered (choose something different): ${avoidTitles.join("; ")}.` : ""}
+- "title": short English topic title; "title_ko": Korean translation.
+- "words": exactly 15 advanced words or collocations (C1–C2) needed to discuss the topic. "word" = dictionary form, "pos" (n./v./adj./adv./phr.), "ko" = short Korean meaning, "nuance" = Korean, one short sentence on usage, register or typical collocations, "example" = one natural sentence that contains the word, "example_ko".${avoidWords.length ? ` Do not use: ${avoidWords.join(", ")}.` : ""}
+- "sentences": exactly 9 sophisticated sentences (10–20 words) about the topic, each showing a different advanced structure (e.g. inversion, cleft sentence, participle clause, concession, conditional without if, nominalisation). "ko" = natural Korean translation, "pattern" = the reusable skeleton (e.g. "Not only does A …, but it also …"), "explain" = Korean, 1–2 sentences on how it works and when to use it.
+- "expressions": exactly 12 multi-word expressions for arguing, hedging, conceding or developing a point in discussion. "phrase", "ko" (Korean meaning; all twelve must be clearly different), "example" (about the topic), "example_ko".
+- "upgrades": exactly 12 pairs: "plain" = everyday wording, "ups" = 1–2 precise academic alternatives (best first), "ko" = Korean meaning + nuance, "example" = a sentence using the first alternative in exactly that form, "example_ko".
+Check every Korean sentence for spelling and naturalness.`,
+      schema: LESSON_SCHEMA, timeout: 80000, temperature: 0.8,
+    });
     data.words = has(data.words, "word", "ko", "example"); data.sentences = has(data.sentences, "en", "ko");
     data.expressions = has(data.expressions, "phrase", "ko"); data.upgrades = has(data.upgrades, "plain", "ups");
-    data.passage = has(data.passage, "en"); data.compose = has(data.compose, "ko", "en");
-    if (!data.title || !data.prompt || data.words.length < 8 || data.sentences.length < 4 || data.expressions.length < 4 || data.upgrades.length < 4) throw friendly("PARSE", "레슨이 덜 만들어졌어요. 다시 시도해 주세요.");
+    if (!data.title || data.words.length < 8 || data.sentences.length < 5 || data.expressions.length < 5 || data.upgrades.length < 5) throw friendly("PARSE", "레슨이 덜 만들어졌어요. 다시 시도해 주세요.");
+    try {
+      const { data: p } = await ask({
+        system,
+        prompt: `Field: ${category}
+Lesson topic: ${data.title}
+WORDS: ${data.words.map((w) => w.word).join("; ")}
+EXPRESSIONS: ${data.expressions.map((x) => x.phrase).join("; ")}
+SENTENCE PATTERNS: ${data.sentences.map((x) => x.pattern).filter(Boolean).join("; ")}
+Write the practice part of this lesson.
+- "passage": a well-written short article of 16–20 sentences on the topic in the style of a quality magazine, naturally using at least 12 of the WORDS and at least 4 of the EXPRESSIONS. One entry per sentence: "en", "ko". Do not invent statistics, studies or quotations.
+- "compose": exactly 12 NEW sentences on the topic for a Korean-to-English composition drill, each reusing at least one of the words, expressions or patterns: ${COMPOSE_SPEC}.
+- "prompt": one open discussion question in English on the topic that the learner answers in 3–5 sentences; "prompt_ko": Korean translation; "model": a model answer to it (70–100 words, C1–C2) using several of the words and expressions.
+Check every Korean sentence for spelling and naturalness.`,
+        schema: PRACTICE_SCHEMA, timeout: 60000, temperature: 0.8,
+      });
+      Object.assign(data, { passage: has(p.passage, "en"), compose: has(p.compose, "ko", "en"), prompt: p.prompt, prompt_ko: p.prompt_ko, model: p.model });
+    } catch (e) { console.warn("[lesson practice]", e); data.passage = []; data.compose = []; }
     return data;
   }
 
