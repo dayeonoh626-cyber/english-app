@@ -18,7 +18,7 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   await p.evaluate(() => (window.__off = 1)); await p.locator(".line-en .w", { hasText: /^allowed$/ }).first().click(); await p.waitForSelector(".bubble .bb-actions");
   assert.equal(await p.locator(".bubble [data-keep]").count(), 1); await p.evaluate(() => (window.__off = 0));
   // 레슨: 문장·예문·글
-  await go("#/lesson"); await p.selectOption("#lsCat", "law"); await p.click("#lsGo"); await p.waitForSelector(".tf-types"); const D = Object.keys((await S()).lessons)[0], L = (await S()).lessons[D];
+  await go("#/lesson"); await p.selectOption("#lsCat", "art") /* 위에서 저장한 글과 겹치지 않게 */; await p.click("#lsGo"); await p.waitForSelector(".tf-types"); const D = Object.keys((await S()).lessons)[0], L = (await S()).lessons[D];
   await go(`#/lesson/${D}/words`); await p.waitForSelector(".wr"); await p.locator(".wr .keep").first().click(); await p.locator(".wr .star").first().click(); await shot("words"); await fits("words");
   s = await S(); assert(s.saved[L.words[0].word.toLowerCase()]); assert(s.notes.some((x) => x.phrase === L.words[0].example));
   await go(`#/lesson/${D}/sentences`); await p.waitForSelector(".ls-sent"); await p.locator(".ls-sent .keep").first().click(); await p.locator(".ls-sent .w").nth(2).click(); await p.waitForSelector("#bbSave"); assert.equal(await p.locator("#bbAnal").count(), 0); await shot("sentences"); await fits("sentences");

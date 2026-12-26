@@ -586,3 +586,5 @@ body { word-break: keep-all; overflow-wrap: break-word; } /* 한글이 단어 �
 :root { color-scheme: light; }
 .discuss-btn { color: #fff; }
 .msg .who { color: var(--accent-tx); }
+.seg4 { grid-template-columns: repeat(4, 1fr); }
+.seg4 a { font-size: 13px; padding: 9px 2px; white-space: nowrap; }

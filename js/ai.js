@@ -189,6 +189,8 @@ How to discuss:
 - Quote or paraphrase specific lines of the text when useful. If the learner misunderstands the text, point it out politely.
 - Keep your turns short (2–4 sentences) so the learner does most of the talking; end with one open, challenging question.
 ${article.focus ? `- The learner is practising the term "${article.focus.word}". Ask questions that invite them to use it. When they use it, say briefly in "tip" (in Korean) whether the usage was natural and how a specialist would phrase it. If they have not used it for two or three turns, gently nudge them to try.
+` : ""}${article.target ? `- Keep coming back to this question: "${article.question}".
+- The learner has just studied this target language: ${article.target.join("; ")}. Use one or two of these items naturally in your own turns and ask questions that invite the learner to use them. When they use one, say briefly in "tip" (in Korean) whether it sounded natural. If they use none for two turns, suggest one that would fit in "tip".
 ` : ""}- Use the register of an educated native speaker discussing ideas.
 
 For every learner message:

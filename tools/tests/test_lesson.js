@@ -60,7 +60,7 @@ const LESSON = {
           const W = L.words.concat(L.review || []);
           const good = (o) => W.some((w) => (w.word === o && (card.includes(w.ko) || w.example.split(new RegExp(w.word.slice(0, -1) + "\\w*", "i")).some((f) => f.trim().length > 8 && card.includes(f.trim())))) || (w.ko === o && card.includes(w.word)))
             || L.expressions.some((x) => x.phrase === o && card.includes(x.ko)) || L.upgrades.some((x) => x.ups[0] === o && card.split("\n").includes(x.plain));
-          const pq = window.PAIRS.find((x) => card.includes("짝꿍") && card.includes(x.ko)), gq = window.GRAMMAR.find((x) => card.includes("🔀") && card.includes(x.q.replace("___", "_____"))), fixed = pq ? pq.gap : gq && gq.right;
+          const pq = window.PAIRS.find((x) => card.includes("짝꿍") && card.split("\n").some((l) => l.trim() === x.ko)), gq = window.GRAMMAR.find((x) => card.includes("🔀") && card.includes(x.q.replace("___", "_____"))), fixed = pq ? pq.gap : gq && gq.right;
           if (fixed) { const k = bs.findIndex((b) => b.dataset.w === fixed); if (k < 0) throw new Error("no answer: " + card); return wrongOne ? (k + 1) % 4 : k; }
           const k = bs.findIndex((b) => good(b.dataset.w)); return wrongOne ? (k + 1) % 4 : Math.max(k, 0);
         }, [L, wrongOne]);

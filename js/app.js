@@ -22,7 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
-  const APP_VERSION = "v26"; // sw.js CACHE 숫자와 같이 올려요
+  const APP_VERSION = "v27"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }
@@ -337,10 +337,11 @@
      하루 분량: 복습(전에 틀린 단어) → 단어(10개씩, 틀리면 바로 다시) → 문장 → 표현 → 읽기 → 퀴즈 → 영작 → 쓰기. 한 번 만든 레슨은 S.lessons[날짜]에 남아요. 단어 50개 = AI가 주제에 맞춰 고른 핵심 + 분야 단어장 */
   const LESSON_KEEP = 14;
   const LS_N = { words: 50, set: 10, core: 15, sentences: 9, expressions: 12, upgrades: 12, compose: 12, review: 20, check: 60, fix: 5, listen: 8 }; // 하루 분량 (AI 쪽 갯수는 ai.js generateLesson)
-  const LS_STEPS = [["review", "🔁", "복습"], ["fix", "🩹", "실수"], ["words", "📖", "단어"], ["sentences", "🧱", "문장"], ["expressions", "💎", "표현"], ["passage", "📰", "읽기"], ["listen", "🎧", "듣기"], ["quiz", "🧩", "퀴즈"], ["compose", "🇰🇷", "영작"], ["speak", "🗣️", "말하기"], ["write", "✍️", "쓰기"]];
+  const LS_STEPS = [["review", "🔁", "복습"], ["fix", "🩹", "실수"], ["words", "📖", "단어"], ["sentences", "🧱", "문장"], ["expressions", "💎", "표현"], ["passage", "📰", "읽기"], ["listen", "🎧", "듣기"], ["quiz", "🧩", "퀴즈"], ["compose", "🇰🇷", "영작"], ["speak", "🗣️", "말하기"], ["write", "✍️", "쓰기·토론"]];
+  const LS_S = { words: 10, sentences: 3, expressions: 4, upgrades: 4, compose: 3, review: 10, fix: 2 }; // 30분 레슨 (듣기·말하기는 빼요)
   const ORAL = ["listen", "speak"], CAN_SKIP = ["review", "fix", ...ORAL];
   const oralOn = () => S.settings.oral !== false;
-  const lessonSteps = (L) => LS_STEPS.filter(([k]) => (ORAL.includes(k) ? oralOn() : !["review", "fix", "passage", "compose"].includes(k) || (L[k] || []).length));
+  const lessonSteps = (L) => LS_STEPS.filter(([k]) => (ORAL.includes(k) ? oralOn() && !L.short : !["review", "fix", "passage", "compose"].includes(k) || (L[k] || []).length));
   // 끝낸 단계: { 단계: 1 또는 "skip" }. 예전 레슨은 순서 번호(step)로 남아 있어서 바꿔 줘요
   function didOf(L) {
     if (!L.did) { L.did = {}; LS_STEPS.map(([k]) => k).filter((k) => !["fix", ...ORAL].includes(k) && (!["review", "passage", "compose"].includes(k) || (L[k] || []).length)).slice(0, L.step || 0).forEach((k) => (L.did[k] = 1)); }
@@ -383,7 +384,7 @@
     const past = lessonDays().map((d) => S.lessons[d]);
     return AI.generateLesson({ category: c.en, avoidWords: past.flatMap((L) => L.words.map((w) => w.word)).slice(0, 160), avoidTitles: past.filter((L) => L.src === "ai").map((L) => L.title).slice(0, 20) });
   };
-  const lessonDesc = (L) => `${(L.review || []).length ? `복습 ${L.review.length} · ` : ""}단어 ${L.words.length} · 문장 ${L.sentences.length} · 표현 ${L.expressions.length + L.upgrades.length}${(L.passage || []).length ? " · 읽기" : ""} · 퀴즈 · 영작 · 쓰기`;
+  const lessonDesc = (L) => `${L.short ? "⏱ 30분 · " : ""}${(L.review || []).length ? `복습 ${L.review.length} · ` : ""}단어 ${L.words.length} · 문장 ${L.sentences.length} · 표현 ${L.expressions.length + L.upgrades.length}${(L.passage || []).length ? " · 읽기" : ""} · 퀴즈 · 영작 · 쓰기`;
 
   // AI 없이 쓰는 영작 문장: 반은 문장 패턴, 반은 그 분야 단어 예문
   function bankCompose(pool, n, skip = []) {
@@ -513,7 +514,7 @@
     if (S.saved[k]) delete S.srs[k];
     else if (!e) {
       const { word, pos, ko, example, example_ko } = v;
-      S.srs[k] = Object.assign({ c: v.cat || cat, b: 0, d: t + SRS_GAPS[0] }, v.v ? {} : { w: { word, pos, ko, example, example_ko } });
+      S.srs[k] = Object.assign({ c: v.cat || cat, b: 0, d: t + SRS_GAPS[0] }, v.v || pairOf(k) ? {} : { w: { word, pos, ko, example, example_ko } });
     } else if (e.d <= t) { if (++e.b >= SRS_GAPS.length) delete S.srs[k]; else e.d = t + SRS_GAPS[e.b]; }
     save();
   }
@@ -529,14 +530,36 @@
     const lists = {};
     await Promise.all([...new Set(keys.filter((k) => !S.srs[k].w).map((k) => S.srs[k].c))].filter(catById).map(async (c) => (lists[c] = (await loadVocab(c)).list)));
     const checks = keys.map((k) => {
-      const e = S.srs[k], v = e.w || (lists[e.c] || []).find((x) => x.word.toLowerCase() === k);
+      const e = S.srs[k], v = e.w || pairOf(k) || (lists[e.c] || []).find((x) => x.word.toLowerCase() === k);
       return v && { word: v.word, pos: v.pos, ko: v.ko, example: v.example, example_ko: v.example_ko, cat: e.c, t: e.b ? 2 : 0, ...(e.w ? {} : { v: 1 }) };
     }).filter(Boolean);
     return mine.concat(checks);
   }
+  // 30분 레슨: 뒷부분을 L.rest에 접어 둬요. 늘리면 다시 붙이고, 이미 한 부분 다음부터 이어서 해요
+  function shorten(L) {
+    L.short = 1; L.rest = {};
+    Object.entries(LS_S).forEach(([k, n]) => { const a = L[k] || []; L[k] = a.slice(0, n); L.rest[k] = a.slice(n); });
+  }
+  function growLesson(day) {
+    const L = S.lessons[day]; if (!L || !L.short) return;
+    const did = didOf(L), had = L.compose.length;
+    if (did.words) L.setAt = 1;
+    if (did.compose) L.cpAt = had;
+    Object.entries(L.rest).forEach(([k, a]) => {
+      L[k] = (["review", "fix"].includes(k) && did[k] ? [] : L[k] || []).concat(a);
+      if (a.length) delete did[k === "upgrades" ? "expressions" : k];
+    });
+    delete did.quiz; delete L.score; delete L.rest; delete L.short; delete L.done;
+    const n = Object.keys(did).length; L.grown = n ? 1 : 0; L.step = n ? 100 + n : 0; // 기기를 맞출 때 늘린 쪽이 이기게
+    localStorage.removeItem(DRILL); save();
+    if (location.hash === "#/lesson/" + day) route(); else location.hash = "#/lesson/" + day;
+  }
   function putLesson(day, c, data, review) {
     S.lessons[day] = Object.assign({ src: "ai", review, fix: fixDue().slice(0, LS_N.fix).map((f) => f.id) }, data, { cat: c.id, created: Date.now(), step: 0 });
+    if (S.settings.short) shorten(S.lessons[day]);
     lessonDays().slice(LESSON_KEEP).forEach((d) => delete S.lessons[d]);
+    const keep = new Set(Object.values(S.lessons).map(talkKey)); // 없어진 레슨의 토론은 지워요
+    Object.keys(S.discuss).forEach((k) => { if (k.startsWith("ls-") && !keep.has(k)) delete S.discuss[k]; });
     save();
   }
   let lessonBusy = null; // 만드는 중인 분야
@@ -564,7 +587,7 @@
     return `<a class="today-topic ls-card" href="#/lesson">
       <span class="sp-label">☀️ 오늘의 레슨${c ? ` · ${c.icon} ${esc(c.ko)}` : ""}</span>
       <span class="tt-q">${esc(L ? L.title : c.en)}</span>
-      <span class="small" style="opacity:.75">${L ? lessonDesc(L) : "단어 · 문장 · 표현 · 읽기 · 퀴즈 · 영작 · 쓰기 · 약 2시간 · 나눠서 해도 돼요"}</span>
+      <span class="small" style="opacity:.75">${L ? lessonDesc(L) : "단어 · 문장 · 표현 · 읽기 · 퀴즈 · 영작 · 쓰기 · 나눠서 해도 돼요"}</span>
       ${L ? `<span class="ls-bar"><i style="width:${L.done ? 100 : (steps.filter(([k]) => didOf(L)[k]).length / steps.length) * 100}%"></i></span>` : ""}
       <span class="ls-go">${L && L.done ? "✓ 오늘 레슨 완료 · 다시 보기" : L && L.step ? "이어서 하기" : "시작하기"} ›</span></a>`;
   }
@@ -576,13 +599,15 @@
     if (step === "done") return lessonDone(L, day);
     const steps = lessonSteps(L), i = steps.findIndex(([k]) => k === step);
     if (i < 0) return lessonHome(L, day, steps);
+    // 늘린 레슨은 이미 끝낸 단계를 건너뛰어요
+    const following = (cur) => steps.slice(i + 1).find(([k]) => !(cur.grown && !cur.done && didOf(cur)[k]));
     const next = (how) => {
       const cur = S.lessons[day]; if (!cur) return (location.hash = "#/lesson");
-      const d = didOf(cur); d[step] = how === "skip" && d[step] !== 1 ? "skip" : 1; cur.step = Object.keys(d).length;
+      const d = didOf(cur); d[step] = how === "skip" && d[step] !== 1 ? "skip" : 1; cur.step = (cur.grown ? 100 : 0) + Object.keys(d).length;
       if (step === "passage" && cur.rid && !S.read[cur.rid]) S.read[cur.rid] = Date.now(); // 다음엔 다른 글이 나오게
       save();
       if (day === dayStr()) prepNext();
-      location.hash = `#/lesson/${day}/${i + 1 < steps.length ? steps[i + 1][0] : "done"}`;
+      const to = following(cur); location.hash = `#/lesson/${day}/${to ? to[0] : "done"}`;
     };
     const frame = (title, desc, body, label = "다음") => {
       view.innerHTML = `<div class="page-head"><h1>${title}</h1><p>${desc}</p></div>${body}
@@ -595,7 +620,7 @@
         if ($("#lsNoOral")) $("#lsNoOral").onclick = () => { S.settings.oral = false; toast("듣기·말하기를 뺐어요 · 레슨 첫 화면에서 다시 켤 수 있어요"); next("skip"); };
       }
     };
-    const after = i + 1 < steps.length ? `다음: ${steps[i + 1][1]} ${steps[i + 1][2]}` : "레슨 마치기";
+    const to = following(L), after = to ? `다음: ${to[1]} ${to[2]}` : "레슨 마치기";
     const src = "오늘의 레슨 " + day;
     if (step === "words") {
       const all = L.words.map((w) => Object.assign({ cat: L.cat }, w)), sets = Math.ceil(all.length / LS_N.set);
@@ -618,7 +643,11 @@
       frame("🩹 내 실수 다시 고치기", "전에 첨삭받은 문장이에요. 색칠한 부분을 바르게 고쳐 보세요.", `<div id="fx"></div>`, "");
       fixRun($("#fx"), L.fix, { onEnd: next, endLabel: after });
     } else if (step === "listen") lessonListen(L, frame, next, after);
-    else if (step === "speak") lessonSpeak(L, day, frame, after, src);
+    else if (step === "speak") {
+      lessonSpeak(L, day, frame, after, src);
+      $(".ls-skip").insertAdjacentHTML("afterbegin", `<button class="link-btn" id="lsTalk">💬 대신 AI와 토론하기 ›</button>`);
+      $("#lsTalk").onclick = () => { setTalk(day, 1); next("skip"); };
+    }
     else if (step === "sentences") {
       frame("🧱 오늘의 문장", "구조를 익힌 뒤, 영어를 가리고 한국어만 보며 말해 보세요. 단어를 누르면 뜻이 나와요.", `
         <div class="row-between" style="margin-bottom:10px"><span></span><button class="tog" id="lsHide">영어 가리기</button></div>
@@ -647,7 +676,53 @@
     else if (step === "compose") {
       frame("🇰🇷 → 🇺🇸 심화 영작", "뜻을 보고 영어로 써 보세요. AI가 한 문장씩 첨삭해요.", `<div id="cp"></div>`, "");
       composeRun($("#cp"), { items: L.compose, at: Math.min(L.cpAt || 0, L.compose.length - 1), src, onAt: (n) => { const cur = S.lessons[day]; if (cur) { cur.cpAt = n; save(); } }, onEnd: () => { const cur = S.lessons[day]; if (cur) cur.cpAt = 0; next(); }, endLabel: after });
-    } else lessonWrite(L, day, frame, next, src);
+    } else {
+      const talk = L.talk == null ? S.settings.talk : L.talk;
+      (talk ? lessonTalk : lessonWrite)(L, day, frame, next, src);
+      $(".page-head").insertAdjacentHTML("afterend", `<div class="pill-group" id="lsMode" style="margin-bottom:12px"><button data-m="0" class="${talk ? "" : "on"}">✍️ 글로 쓰기</button><button data-m="1" class="${talk ? "on" : ""}">💬 AI와 토론</button></div>`);
+      $$("#lsMode button").forEach((b) => (b.onclick = () => { setTalk(day, +b.dataset.m); route(); }));
+    }
+  }
+  function setTalk(day, on) { S.settings.talk = on; const L = S.lessons[day]; if (L) L.talk = on; save(); }
+  /* 오늘 주제로 AI와 토론: 배운 말을 대화에서 써 봐요. 고친 부분은 마칠 때 첨삭 기록 → 내 실수 노트로 가요 */
+  const talkKey = (L) => "ls-" + L.created;
+  function lessonTalk(L, day, frame, next) {
+    const target = lessonTarget(L), id = talkKey(L);
+    if (!S.discuss[id]) {
+      const g = { reply: `Let's talk about today's topic. ${L.prompt} Tell me where you stand, and give me one reason.`, reply_ko: `오늘 주제로 이야기해 봐요. ${L.prompt_ko || ""} 어떤 입장인지, 이유 하나와 함께 말해 주세요.` };
+      S.discuss[id] = { history: [AI.userEntry("[START]"), AI.modelEntry(Object.assign({ has_errors: false, corrected: "", corrections: [], upgrade: "", upgrade_note: "", tip: "", role: "" }, g))], ui: [{ kind: "bot", en: g.reply, ko: g.reply_ko }] };
+      save();
+    }
+    const c = S.discuss[id], mine = () => c.ui.filter((m) => m.kind === "me"), text = ((L.passage || []).length ? L.passage : L.sentences).map((x) => x.en).join(" ");
+    frame("💬 오늘 주제로 토론", "배운 표현을 넣어 5번쯤 주고받아 보세요. 마이크로 말해도 되고, 막히면 한국어로 써도 돼요.", `
+      <div class="ls-chips clip" id="tkT">${target.map((t) => `<span>${esc(t)}</span>`).join("")}${target.length > 10 ? `<button class="link-btn" id="tkMore">+${target.length - 10}개 더</button>` : ""}</div>
+      <div class="chat-wrap" id="cw" style="margin-top:12px"></div>`, "");
+    if ($("#tkMore")) $("#tkMore").onclick = (e) => { $("#tkT").classList.remove("clip"); e.currentTarget.remove(); };
+    const used = () => { const t = mine().map((m) => m.text).join("\n"); return target.map((x) => !!blankOf(t, x.replace(/[….,]+/g, " ").trim())); };
+    const draw = () => {
+      if (!$("#tkEnd")) return;
+      const u = used(), n = mine().length; $$("#tkT span").forEach((s, k) => s.classList.toggle("on", u[k]));
+      $("#tkEnd").innerHTML = `<span class="small muted">내 답 ${n}번 · 오늘 표현 ${u.filter(Boolean).length}개 썼어요</span><button class="btn btn-sm ${n < 3 ? "btn-ghost" : ""}" id="tkGo">토론 마치기</button>`;
+      $("#tkGo").onclick = () => {
+        if (!n) return toast("한 번은 답해 보세요. 어려우면 위에서 '글로 쓰기'로 바꿀 수 있어요");
+        logTalk(); next();
+      };
+    };
+    // 토론에서 고친 부분을 첨삭 기록 하나로 남겨요 (이어서 더 하면 바꿔 써요)
+    const logTalk = () => {
+      const ms = mine(); if (c.logN === ms.length) return;
+      const en = ms.filter((m) => !/[가-힣]/.test(m.text)), fb = en.map((m) => m.fb).filter(Boolean);
+      if (c.logged) { forget("wr", c.logged); S.writings = S.writings.filter((w) => w.date !== c.logged); }
+      c.logged = Date.now(); c.logN = ms.length;
+      putWriting({ kind: "talk", text: ms.map((m) => m.text).join("\n"), prompt: L.prompt, date: c.logged, result: { overall: `AI와 ${ms.length}번 주고받으며 오늘 표현을 ${used().filter(Boolean).length}개 썼어요.`, corrections: fb.flatMap((f) => f.corrections || []), upgrade_notes: fb.filter((f) => f.upgrade).slice(-5).map((f) => ({ phrase: f.upgrade, why: f.upgrade_note || "" })) } });
+    };
+    mountChat({
+      root: $("#cw"), c, who: () => "Discussion partner",
+      send: async (history) => { const r = await AI.discuss({ history, article: { title: L.title, genre: "today's lesson", text, question: L.prompt, target } }); setTimeout(draw, 0); return r; },
+    });
+    $(".chat-input", $("#cw")).insertAdjacentHTML("beforebegin", `<div class="row-between" id="tkEnd" style="margin:10px 0"></div>`);
+    draw();
+    if (!mine().length) requestAnimationFrame(() => window.scrollTo(0, 0)); // 처음엔 안내부터 보이게
   }
   // 문장 속 오늘의 단어 표시 (변화형 포함)
   // 누르면 뜻이 나오는 단어들. lessonBubble은 레슨 문장을 읽기 글처럼 다뤄서 같은 말풍선을 써요
@@ -674,16 +749,16 @@
   // 하루 단어 수 · 듣기/말하기 넣고 빼기
   function lessonOpts() {
     const due = savedDue().length + srsDue().length;
-    return `<div class="small muted">새 단어 수</div><div class="pill-group" id="lsNum">${[20, 30, 50].map((n) => `<button data-n="${n}" class="${dayWords() === n ? "on" : ""}">${n}개</button>`).join("")}</div>
+    return `<div class="small muted">하루 분량 (새 단어 수)</div><div class="pill-group" id="lsNum">${[10, 20, 30, 50].map((n) => `<button data-n="${n}" class="${(S.settings.short ? 10 : dayWords()) === n ? "on" : ""}">${n === 10 ? "⏱ 30분 (10개)" : n + "개"}</button>`).join("")}</div>
       ${due > 80 ? `<div class="notice">복습할 단어가 ${due}개 쌓였어요. 오늘은 새 단어를 줄여도 좋아요.</div>` : ""}${oralHtml()}`;
   }
-  const oralHtml = () => `<label class="row ls-oral"><input type="checkbox" id="lsOral" ${oralOn() ? "checked" : ""} /> 🎧 듣기 · 🗣️ 말하기 단계 넣기</label>`;
+  const oralHtml = () => `<label class="row ls-oral"><input type="checkbox" id="lsOral" ${oralOn() ? "checked" : ""} /> 🎧 듣기 · 🗣️ 말하기 넣기 <span class="small muted">(30분은 제외)</span></label>`;
   function bindLessonOpts(redraw) {
-    $$("#lsNum button").forEach((b) => (b.onclick = () => { S.settings.dayWords = +b.dataset.n; save(); $$("#lsNum button").forEach((x) => x.classList.toggle("on", x === b)); }));
+    $$("#lsNum button").forEach((b) => (b.onclick = () => { const n = +b.dataset.n; S.settings.short = n === 10; if (n > 10) S.settings.dayWords = n; save(); $$("#lsNum button").forEach((x) => x.classList.toggle("on", x === b)); }));
     $$("#lsOral").forEach((x) => (x.onchange = () => { S.settings.oral = x.checked; save(); if (redraw) route(); }));
   }
   function lessonStart() {
-    const head = `${back("#/", "홈")}<div class="page-head"><h1>☀️ 오늘의 레슨</h1><p>하루 약 2시간, 한 주제로 단어부터 쓰기까지 · 나눠서 해도 돼요</p></div>`;
+    const head = `${back("#/", "홈")}<div class="page-head"><h1>☀️ 오늘의 레슨</h1><p>한 주제로 단어부터 토론까지 · 단어 50개면 약 2시간, 짧게는 30분</p></div>`;
     if (lessonBusy) {
       const c = lessonBusy.c;
       view.innerHTML = `${head}<div id="lsLoad">${loading("오늘의 레슨을 만드는 중…")}</div><button class="btn btn-ghost btn-block" id="lsBank" style="margin-top:12px">기다리지 않고 기본 레슨으로 시작</button>`;
@@ -709,20 +784,23 @@
     words: () => `${L.words.length}개${L.setAt ? ` · ${L.setAt + 1}번째 세트` : ""}`, sentences: () => `고급 구문 ${L.sentences.length}개`,
     expressions: () => `${L.expressions.length + L.upgrades.length}개`, passage: () => `${L.passage.length}문장 글`,
     listen: () => "섀도잉 · 받아쓰기", quiz: () => "오늘 배운 것 확인", compose: () => `한국어 → 영어 ${(L.compose || []).length}문장${L.cpAt ? ` · ${L.cpAt + 1}번째` : ""}`,
-    speak: () => "2분 · 1분 30초 · 1분", write: () => "질문에 3~5문장으로",
+    speak: () => "2분 · 1분 30초 · 1분", write: () => "글로 답하거나 AI와 토론",
   }[k] || (() => ""))();
   function lessonHome(L, day, steps) {
-    const c = catById(L.cat), did = didOf(L), at = Math.max(0, steps.findIndex(([k]) => !did[k])), today = day === dayStr();
+    const c = catById(L.cat), did = didOf(L), at = Math.max(0, steps.findIndex(([k]) => !did[k])), today = day === dayStr(), canShort = !L.step && !L.setAt && !L.done && !(localStorage[DRILL] || "").includes(`"${day}|${L.created}|`);
     if (today && lessonBusy) return lessonStart();
     view.innerHTML = `${back("#/", "홈")}
       <div class="page-head"><p>${today ? "☀️ 오늘의 레슨" : "🗓 " + day}${c ? ` · ${c.icon} ${esc(c.ko)}` : ""}</p><h1>${esc(L.title)}</h1><p>${esc(L.title_ko || "")}</p></div>
       <div class="tf-types">${steps.map(([k, ic, n]) => `<a class="tf-type ls-step${did[k] || L.done ? " ok" : k === steps[at][0] ? " now" : ""}" href="#/lesson/${day}/${k}"><span class="tf-ico">${ic}</span><span><b>${n}</b><span class="small muted">${stepInfo(L, k)}</span></span><span class="small muted">${did[k] === "skip" ? "건너뜀" : L.done || did[k] ? "✓" + (k === "quiz" && L.score ? ` ${L.score[0]}/${L.score[1]}` : "") : ""}</span><span class="ic-arrow">›</span></a>`).join("")}</div>
       <div class="dock"><a class="btn btn-block" href="#/lesson/${day}/${L.done ? steps[0][0] : steps[at][0]}">${L.done ? "처음부터 다시 보기" : L.step ? "이어서 하기" : "시작하기"}</a></div>
-      <div style="margin-top:14px">${oralHtml()}</div>
+      ${L.short ? `<button class="btn btn-ghost btn-block" id="lsGrow" style="margin-top:10px">➕ 전체 레슨으로 늘리기</button>` : canShort ? `<button class="btn btn-ghost btn-block" id="lsShort" style="margin-top:10px">⏱ 오늘은 30분만 하기</button>` : ""}
+      ${L.short ? "" : `<div style="margin-top:14px">${oralHtml()}</div>`}
       ${today ? `<div class="notice ls-nx" hidden></div>` : ""}
       ${today ? `<details class="hint-box" style="margin-top:14px"><summary>🔄 새 레슨 만들기 (분야·단어 수 바꾸기)</summary><div class="stack" style="margin-top:8px">${catSelect("lsCat", L.cat)}${lessonOpts().replace(oralHtml(), "")}<button class="btn btn-ghost btn-block" id="lsNew">✨ 새로 만들기</button><p class="small muted">지금 레슨은 새 레슨으로 바뀌어요.</p></div></details>` : ""}
       ${pastLessons(day)}`;
     bindLessonOpts(true); nextRefresh();
+    if ($("#lsGrow")) $("#lsGrow").onclick = () => growLesson(day);
+    if ($("#lsShort")) $("#lsShort").onclick = () => { shorten(L); save(); route(); window.scrollTo(0, 0); };
     if (today) $("#lsNew").onclick = () => {
       if (L.step && !confirm("오늘 하던 레슨이 새 레슨으로 바뀌어요. 계속할까요?")) return;
       const c2 = catById($("#lsCat").value);
@@ -791,13 +869,14 @@
     start();
   }
   function lessonQuiz(L, day, frame, next, after) {
-    const miss = L.miss || {}, qs = [];
+    const miss = L.miss || {}, qs = [], [nw, ng, ne, nu, ns] = L.short ? [5, 2, 2, 2, 1] : [13, 5, 4, 4, 4]; // 30문제, 짧은 레슨은 12문제
+    const more = (k) => L[k].concat((L.rest || {})[k] || []);
     // 오늘 틀린 단어를 먼저 넣고 나머지를 채워요
-    shuffle(L.words).sort((a, b) => (miss[norm(b.word)] || 0) - (miss[norm(a.word)] || 0)).slice(0, 13).forEach((word, n) => qs.push({ word, turn: miss[norm(word.word)] || n % 2 ? 2 : 1 })); // 틀렸던 단어는 꼭 직접 쓰기
-    gramPick(5).forEach((g) => qs.push(gramQ(g)));
-    shuffle(L.expressions).slice(0, 4).forEach((x) => qs.push({ label: "이 뜻의 표현은?", html: `<div class="q-word ko">${esc(x.ko)}</div>`, right: x.phrase, opts: four(x.phrase, L.expressions.filter((y) => !x.g || y.g !== x.g).map((y) => y.phrase)), info: x.example || "", say: x.example || x.phrase }));
-    shuffle(L.upgrades).slice(0, 4).forEach((x) => qs.push({ label: "더 고급스럽게 바꾸면?", html: `<div class="q-word">${esc(x.plain)}</div>`, right: x.ups[0], opts: four(x.ups[0], L.upgrades.map((y) => y.ups[0])), info: x.ko || "", say: x.example || x.ups[0] }));
-    shuffle(L.sentences).slice(0, 4).forEach((x) => qs.push({ label: "순서대로 눌러 문장을 완성하세요", html: `<div class="q-sent" style="font-family:inherit">${esc(x.ko)}</div>`, order: chunkUp(x.en), right: x.en, info: x.pattern || "", say: x.en }));
+    shuffle(L.words).sort((a, b) => (miss[norm(b.word)] || 0) - (miss[norm(a.word)] || 0)).slice(0, nw).forEach((word, n) => qs.push({ word, turn: miss[norm(word.word)] || n % 2 ? 2 : 1 })); // 틀렸던 단어는 꼭 직접 쓰기
+    gramPick(ng).forEach((g) => qs.push(gramQ(g)));
+    shuffle(L.expressions).slice(0, ne).forEach((x) => qs.push({ label: "이 뜻의 표현은?", html: `<div class="q-word ko">${esc(x.ko)}</div>`, right: x.phrase, opts: four(x.phrase, more("expressions").filter((y) => !x.g || y.g !== x.g).map((y) => y.phrase)), info: x.example || "", say: x.example || x.phrase }));
+    shuffle(L.upgrades).slice(0, nu).forEach((x) => qs.push({ label: "더 고급스럽게 바꾸면?", html: `<div class="q-word">${esc(x.plain)}</div>`, right: x.ups[0], opts: four(x.ups[0], more("upgrades").map((y) => y.ups[0])), info: x.ko || "", say: x.example || x.ups[0] }));
+    shuffle(L.sentences).slice(0, ns).forEach((x) => qs.push({ label: "순서대로 눌러 문장을 완성하세요", html: `<div class="q-sent" style="font-family:inherit">${esc(x.ko)}</div>`, order: chunkUp(x.en), right: x.en, info: x.pattern || "", say: x.en }));
     drill(L, day, frame, qs, { title: "🧩 확인 퀴즈", label: after, onEnd: next, onScore: (sc, n) => { const cur = S.lessons[day]; if (cur) { cur.score = [sc, n]; save(); } }, again: () => lessonQuiz(L, day, frame, next, after) });
   }
   /* 문제 풀기: 틀린 문제는 3문제 뒤, 맞히면 6문제 뒤에 한 번 더 (두 번 맞혀야 통과). 점수와 기록은 첫 답만 */
@@ -1082,7 +1161,7 @@
 
   function lessonDone(L, day) {
     if (!L.done) {
-      L.done = Date.now(); L.step = 99; L.review = []; L.fix = []; // 복습 단어 사본은 공간만 차지해서 비워요
+      L.done = Date.now(); L.step = L.grown ? 199 : 99; L.review = []; L.fix = []; // 복습 단어 사본은 공간만 차지해서 비워요
       save(); studied();
       localStorage.removeItem("mongle-draft-lesson-" + day);
     }
@@ -1092,11 +1171,13 @@
       ${day === dayStr() ? `<div class="notice ls-nx" style="margin-top:12px" hidden></div>` : ""}
       <div class="section-title">더 해 볼까요?</div>
       <div class="tf-types">
+        ${L.short ? `<a class="tf-type" href="#/lesson/${day}" id="lsGrow"><span class="tf-ico">➕</span><span><b>나머지도 하기</b><span class="small muted">단어 ${L.rest.words.length}개 · 문장 ${L.rest.sentences.length}개 더</span></span><span class="ic-arrow">›</span></a>` : ""}
         ${due ? `<a class="tf-type" href="#/vocab/review"><span class="tf-ico">🃏</span><span><b>지난 단어 복습</b><span class="small muted">오늘 복습할 단어 ${due}개</span></span><span class="ic-arrow">›</span></a>` : ""}
         <a class="tf-type" href="#/write/compose"><span class="tf-ico">🇰🇷</span><span><b>영작 더 하기</b><span class="small muted">분야별 심화 문장 15개씩</span></span><span class="ic-arrow">›</span></a>
         <a class="tf-type" href="#/cat/${esc(L.cat)}"><span class="tf-ico">📰</span><span><b>이 분야 더 읽기</b><span class="small muted">레벨별 읽기 자료와 토론</span></span><span class="ic-arrow">›</span></a>
         <a class="tf-type" href="#/"><span class="tf-ico">🏠</span><span><b>홈으로</b><span class="small muted">내일 새 레슨이 준비돼요</span></span><span class="ic-arrow">›</span></a>
       </div>`;
+    if ($("#lsGrow")) $("#lsGrow").onclick = (e) => { e.preventDefault(); growLesson(day); };
     nextRefresh(); if (day === dayStr()) prepNext();
   }
 
@@ -2327,7 +2408,7 @@
   }
 
   /* ================= WRITING ================= */
-  const KIND_KO = { speaking: "말하기", compose: "영작", lesson: "레슨", summary: "요약", opinion: "의견", upgrade: "업그레이드", essay: "에세이", discussion: "토플 토론", email: "토플 이메일", independent: "토플 에세이" };
+  const KIND_KO = { talk: "AI 토론", speaking: "말하기", compose: "영작", lesson: "레슨", summary: "요약", opinion: "의견", upgrade: "업그레이드", essay: "에세이", discussion: "토플 토론", email: "토플 이메일", independent: "토플 에세이" };
   const TT = {
     discussion: { name: "Academic Discussion", ko: "토론 게시판 답글", min: 10, words: 100, icon: "💬", desc: "교수 질문 + 학생 2명 의견 → 내 의견 100단어+" },
     email: { name: "Write an Email", ko: "이메일 쓰기", min: 7, words: 120, icon: "✉️", desc: "상황 + 꼭 넣을 3가지 → 이메일" },
@@ -2431,10 +2512,8 @@
       <div class="tf-types">
         ${row("#/write/compose", "🇰🇷", "심화 영작", "한국어 뜻 → 영어로 쓰기 → 첨삭")}
         ${row("#/write/mistakes", "🩹", "내 실수 노트", "다시 고치기 · 헷갈리는 문법 섞어 풀기", (() => { const n = fixDue().length; return n ? n + "개 고치기" : ""; })())}
-        ${row("#/write/upgrade", "🚀", "Expression Upgrade", "쉬운 단어 → 학술·전문 용어", nUp + "개")}
-        ${row("#/write/phrases", "📚", "표현 뱅크", "주장·완곡·반박·인용 표현", PHRASES.reduce((n, g) => n + g.items.length, 0) + "개")}
-        ${row("#/write/sentences", "⭐", "저장한 문장", "☆로 모은 문장 · 며칠 뒤 다시 영작", S.notes.filter((n) => n.s).length + "개")}
-        ${row("#/write/notes", "💎", "내 표현 노트", "대화·첨삭에서 모은 표현", S.notes.filter((n) => !n.s).length + "개")}
+        ${row("#/write/phrases", "📚", "표현 모음", "토론 표현 · 쉬운 말 → 고급 표현 · 전문어", nUp + PHRASES.reduce((n, g) => n + g.items.length, 0) + "개")}
+        ${row("#/write/sentences", "⭐", "내 저장함", "저장한 문장 · 표현 · 단어, 문장 다시 영작하기", S.notes.length + Object.keys(S.saved).length + "개")}
       </div>
       <div class="section-title">첨삭 기록 <small>${S.writings.length}개</small></div>
       ${S.writings.length ? `<div class="hist-list">${S.writings.map((w, i) => ({ w, i })).reverse().slice(0, 30).map(({ w, i }) => `<a href="#/write/history/${i}" class="hist"><span class="h-kind">${KIND_KO[w.kind] || w.kind}</span><span class="h-txt">${esc(w.text.slice(0, 70))}</span><span class="small muted">${w.result && w.result.pending ? "⏳ 첨삭 대기 · " : ""}${w.result && w.result.band ? "★" + esc(w.result.band) + " · " : ""}${new Date(w.date).toLocaleDateString()}</span></a>`).join("")}</div>` : `<div class="card center small muted">아직 기록이 없어요</div>`}`;
@@ -2451,17 +2530,14 @@
       ${ex ? `<div class="ph-ex">${esc(ex)} <button class="mini-btn" data-say="${esc(ex)}">🔊</button> ${keepBtn(ex, exKo, 1)}</div>${exKo ? `<div class="small muted">${esc(exKo)}</div>` : ""}` : ""}
     </div>`;
   }
+  // 표현 모음: 네 화면을 탭으로 오가요
+  const exprHead = (tab, desc) => `${back("#/write", "Writing")}<div class="page-head"><h1>📚 표현 모음</h1><p>${desc}</p></div>
+    <div class="seg seg4">${[["phrases", "토론 표현"], ["upgrade/words", "기본 단어"], ["upgrade/field", "전문어"], ["upgrade/sentence", "내 문장"]].map(([k, l]) => `<a href="#/write/${k}" class="${k === tab ? "on" : ""}">${l}</a>`).join("")}</div>`;
   function upgradeView(tab) {
     if (!["words", "field"].includes(tab)) tab = "words";
     S.upgradeCat = S.upgradeCat || {};
     view.innerHTML = `
-      ${back("#/write", "Writing")}
-      <div class="page-head"><h1>🚀 Expression Upgrade</h1><p>쉬운·일상 단어를 학술적이고 전문적인 단어로 바꿔 써요</p></div>
-      <div class="seg seg3">
-        <a href="#/write/upgrade/words" class="${tab === "words" ? "on" : ""}">🔤 기본 단어</a>
-        <a href="#/write/upgrade/field" class="${tab === "field" ? "on" : ""}">🏛 분야 전문어</a>
-        <a href="#/write/upgrade/sentence">✍️ 문장 통째로</a>
-      </div>
+      ${exprHead("upgrade/" + tab, "쉬운 말을 학술적이고 전문적인 말로 바꿔 써요")}
       <div id="upBody"></div>`;
     const body = $("#upBody");
     if (tab === "words") {
@@ -2482,10 +2558,10 @@
           try {
             const r = await AI.upgradeWord({ word: q });
             $("#upAsk").innerHTML = `<div class="card up-card" style="margin:8px 0"><div class="sp-label">✨ AI 추천 · ${esc(r.plain || q)} (${esc(r.ko || "")})</div>${(r.options || []).map((o) => upItemHtml(r.plain || q, [o.word], o.nuance, o.example, o.example_ko)).join("")}</div>`;
-            bindNoteBtns($("#upAsk"), "Expression Upgrade");
+            bindNoteBtns($("#upAsk"), "표현 모음");
           } catch (err) { $("#upAsk").innerHTML = `<div class="notice warn">${esc(err.message)}</div>`; }
         };
-        bindNoteBtns($("#upList"), "Expression Upgrade");
+        bindNoteBtns($("#upList"), "표현 모음");
       };
       $("#upQ").oninput = draw;
       $("#upQ").onkeydown = (e) => { if (e.key === "Enter" && $("#upAI")) $("#upAI").click(); };
@@ -2508,7 +2584,7 @@
         const L = S.upgradeCat[id] || [];
         box.innerHTML = `${L.length ? `<div class="card up-card">${L.map((it) => upItemHtml(it.plain, it.ups, it.ko, it.example, it.example_ko)).join("")}</div>` : ""}
           <button class="btn btn-sm btn-block btn-ghost" id="upMore" style="margin-top:10px">✨ ${L.length ? "15개 더 만들기" : "이 분야 전문어 만들기"}</button>`;
-        bindNoteBtns(box, "Expression Upgrade");
+        bindNoteBtns(box, "표현 모음");
         $("#upMore").onclick = () => drawField(true);
       };
       if (have.length && !more) return render();
@@ -2610,8 +2686,7 @@
     const promptKey = "depth-essay-prompt";
     let task = isEssay ? JSON.parse(localStorage.getItem(promptKey) || "null") : null;
     view.innerHTML = `
-      ${back("#/write", "Writing")}
-      <div class="page-head"><h1>${isEssay ? "📄 Essay Feedback" : "🚀 Expression Upgrade"}</h1><p>${isEssay ? "주제에 대해 150~300단어로 쓰면 IELTS·학술 글쓰기 기준으로 채점하고 첨삭해요" : "평소 쓰는 영어 문장·문단을 넣으면 고쳐 주고, 더 세련된 학술 영어로 바꿔 줘요"}</p></div>
+      ${isEssay ? `${back("#/write", "Writing")}<div class="page-head"><h1>📄 Essay Feedback</h1><p>주제에 대해 150~300단어로 쓰면 IELTS·학술 글쓰기 기준으로 채점하고 첨삭해요</p></div>` : exprHead("upgrade/sentence", "평소 쓰는 영어를 넣으면 고쳐 주고, 더 세련된 학술 영어로 바꿔 줘요")}
       <div class="card stack">
         ${isEssay ? `<div class="field"><label>분야</label><div class="row"><select class="input" id="ecat">${CATS.map((c) => `<option value="${c.id}">${c.icon} ${esc(c.ko)}</option>`).join("")}</select><button class="btn btn-sm" id="newPrompt">주제 받기</button></div></div>
           <div id="taskBox"></div>
@@ -2676,17 +2751,16 @@
     $("#del").onclick = () => { if (confirm("삭제할까요?")) { forget("wr", w.date); S.writings.splice(+i, 1); save(); location.hash = "#/write"; } };
   }
   function phrasesView() {
-    view.innerHTML = `${back("#/write", "Writing")}
-      <div class="page-head"><h1>📚 표현 뱅크</h1><p>토론과 학술 글쓰기에서 바로 쓰는 기능별 표현</p></div>
+    view.innerHTML = `${exprHead("phrases", "토론과 학술 글쓰기에서 바로 쓰는 표현")}
       ${PHRASES.map((g) => `<details class="card phrase-group"><summary>${g.icon} ${esc(g.title)} <span class="small muted">${g.items.length}</span></summary>
         ${g.items.map(([p, ko, ex]) => `<div class="ph"><div class="ph-top"><b>${esc(p)}</b><button class="mini-btn" data-note="${esc(p)}" data-why="${esc(ko)}">+ 노트</button></div><div class="small muted">${esc(ko)}</div><div class="ph-ex">${esc(ex)} <button class="mini-btn" data-say="${esc(ex)}">🔊</button> ${keepBtn(ex, "", 1)}</div></div>`).join("")}
       </details>`).join("")}`;
-    bindNoteBtns(view, "표현 뱅크");
+    bindNoteBtns(view, "표현 모음");
   }
   function notesView(sent) {
     const all = S.notes.filter((n) => !!n.s === !!sent), sn = S.notes.filter((n) => n.s).length, drill = sent ? all.filter((n) => n.why) : [], due = sent ? sentDue() : [];
     view.innerHTML = `${back("#/write", "Writing")}
-      <div class="page-head"><h1>${sent ? "⭐ 저장한 문장" : "💎 내 표현 노트"}</h1><p>${sent ? "저장하면 3·7·16일 뒤에 다시 나와요" : "대화·첨삭·문장 분석에서 모은 표현"} · ${all.length}개</p></div>
+      <div class="page-head"><h1>⭐ 내 저장함</h1><p>${sent ? "저장한 문장은 3·7·16일 뒤에 다시 나와요" : "대화·첨삭·문장 분석에서 모은 표현"} · ${all.length}개</p></div>
       <div class="seg"><a href="#/write/sentences" class="${sent ? "on" : ""}">문장 ${sn}</a><a href="#/write/notes" class="${sent ? "" : "on"}">표현 ${S.notes.length - sn}</a><a href="#/vocab/saved">단어 ${Object.keys(S.saved).length}</a></div>
       ${sent && all.length ? `<div class="row" style="gap:8px;margin-bottom:12px">${drill.length ? `<button class="btn btn-sm" id="ntDrill">${due.length ? `🔁 오늘 복습 ${due.length}문장` : "✍️ 뜻 보고 영작하기"}</button>` : ""}<button class="tog" id="ntHide">영어 가리기</button></div>` : ""}
       ${all.length ? `<div class="notes" id="nts">${all.map((n, i) => `<div class="note"><div class="ph-top"><b class="${sent ? "ls-en" : ""}">${esc(n.phrase)}</b><span class="row" style="gap:4px">${sayBtn(n.phrase, "sm")}<button class="mini-btn" data-del="${i}">삭제</button></span></div>${n.why ? `<div class="small muted">${esc(n.why)}</div>` : ""}<div class="small" style="color:var(--muted);margin-top:4px">${n.src ? esc(n.src) + " · " : ""}${new Date(n.date).toLocaleDateString()}</div></div>`).join("")}</div>`

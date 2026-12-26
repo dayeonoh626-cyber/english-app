@@ -117,7 +117,7 @@ window.Sync = (function () {
       out.upgradeCat[c] = (out.upgradeCat[c] || []).concat(o.upgradeCat[c].filter((w) => !have.has(w.plain.toLowerCase())));
     }
     // 오늘의 레슨: 같은 날이면 더 많이 진행한 쪽, 최근 14일만
-    const ls = Object.assign({}, o.lessons || {}), far = (l) => (l.done ? 100 : l.step || 0);
+    const ls = Object.assign({}, o.lessons || {}), far = (l) => Math.max(l.step || 0, l.done ? 100 : 0);
     for (const d in out.lessons || {}) if (!ls[d] || far(out.lessons[d]) >= far(ls[d])) ls[d] = out.lessons[d];
     out.lessons = {};
     Object.keys(ls).sort().slice(-14).forEach((d) => { out.lessons[d] = ls[d]; });
