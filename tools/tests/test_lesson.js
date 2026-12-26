@@ -77,7 +77,7 @@ const LESSON = {
     assert.equal(await pg.locator('.tf-type[href$="/speak"]').count(), ai ? 1 : 0);
     const L = Object.values((await S(pg)).lessons)[0];
     assert.equal(L.src, ai ? "ai" : "bank"); assert.equal(L.words.length, 50); assert.equal(new Set(L.words.map((w) => w.word)).size, 50); if (!ai) assert.deepEqual([L.sentences.length, L.expressions.length, L.upgrades.length, L.compose.length], [9, 12, 12, 12]); assert(L.model);
-    await pg.click(".view > a.btn");
+    await pg.click(".dock > a.btn");
     for (const st of ["words", "sentences", "expressions", ...(ai ? ["passage"] : [])]) {
       await pg.waitForFunction((s) => location.hash.endsWith(s), st); await pg.waitForTimeout(100);
       if (st === "passage") { assert(await pg.locator(".ls-line mark").count() >= 12); await pg.locator(".ls-line").first().click(); }
@@ -118,7 +118,7 @@ const LESSON = {
     await pg.evaluate(() => { const s = JSON.parse(localStorage["depth-english-v1"]); s.lessons = {}; Object.values(s.saved).forEach((w) => (w.due -= 864e5)); localStorage["depth-english-v1"] = JSON.stringify(s); window.onbeforeunload = null; });
     await pg.goto(BASE + "?2#/lesson"); await pg.click("#lsGo"); await pg.click("#lsBank", { timeout: 1500 }).catch(() => {}); await pg.waitForSelector(".tf-types");
     const L2 = Object.values((await S(pg)).lessons)[0]; assert.deepEqual(L2.review.map((w) => w.word.toLowerCase()).sort(), miss.sort());
-    await pg.click(".view > a.btn"); await drill(pg, L2, miss.length); await shot("review");
+    await pg.click(".dock > a.btn"); await drill(pg, L2, miss.length); await shot("review");
     const sv = (await S(pg)).saved; assert(miss.every((k) => sv[k].due < Date.now() + 864e5));
     console.log(name, "OK");
   };

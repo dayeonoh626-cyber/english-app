@@ -26,7 +26,7 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   await p.click("#lsGo"); await p.waitForSelector(".tf-types");
   let s = await S(), D = Object.keys(s.lessons)[0], L = s.lessons[D];
   assert.equal(L.words.length, 20); assert.deepEqual(L.review.map((w) => w.word), ["iconography", "zeitgeisty"]); assert.equal(L.fix.length, 2); assert(!s.srs.canon);
-  await p.click(".view > a.btn");
+  await p.click(".dock > a.btn");
   // 복습: iconography 고르기, zeitgeisty 직접 쓰기(한 글자 틀리면 기회 한 번 더)
   await p.locator(".choices button", { hasText: /^iconography$/ }).click(); await p.click("#nx");
   await p.fill("#sp", "zeitgeistty"); await p.click("#spGo"); assert.equal(await p.locator("#nx").count(), 0); await shot("type");
@@ -62,6 +62,6 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   const old = await p.evaluate(() => { const m = Sync.merge({ srs: { a: { d: 3 } }, fixes: { x: [1, 9] } }, { srs: { a: { d: 9 }, b: { d: 1 } }, fixes: { x: [0, 5] } }); return [m.srs, m.fixes]; });
   assert.deepEqual(old, [{ a: { d: 9 }, b: { d: 1 } }, { x: [1, 9] }]);
   await p.evaluate((d) => { const s = JSON.parse(localStorage["depth-english-v1"]), l = s.lessons[d]; delete l.did; delete l.fix; l.review = []; l.step = 2; localStorage["depth-english-v1"] = JSON.stringify(s); }, D);
-  await p.goto(B + "?2#/lesson"); await p.waitForSelector(".tf-types"); assert.match(await p.locator(".view > a.btn").getAttribute("href"), /expressions$/);
+  await p.goto(B + "?2#/lesson"); await p.waitForSelector(".tf-types"); assert.match(await p.locator(".dock > a.btn").getAttribute("href"), /expressions$/);
   assert.deepEqual(errs, []); console.log("OK"); await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });
