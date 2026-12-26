@@ -33,6 +33,7 @@ Verbatim user messages: `docs/REQUESTS.md`. This file records what was built for
 23. **2026-12-26 UX pass** (sw v21). Request: keep improving UX/UI. Reviewed 27 screens on phone and iPad sizes. Focus screens, sticky main buttons, resume mid-quiz, return to the same scroll position, wider writing box, larger touch targets, darker grey text (contrast), Korean wraps by word, home links to due reviews. The 카테고리 tab name was the user's own choice; keep it.
 24. **2026-12-26 220 built-in texts, next lesson made ahead** (sw v22). Requests: what is the difference between a made and a basic lesson; can texts be prepared in advance; put 10 texts in every field; also do option 2 (the app makes the next lesson ahead). See ARCHITECTURE › Built-in texts and › Next lesson. The basic lesson now has a passage too.
 25. **2026-12-26 Save any sentence or word** (sw v23). Request: be able to save sentences and words the user likes. ☆ on sentences everywhere, tappable words in the lesson's sentences and text, a 저장한 문장 page with writing practice. See ARCHITECTURE › Saving.
+26. **2026-12-26 Dark mode, study calendar, saved-sentence review** (sw v24). Request: "keep updating" (contents chosen by Claude). See ARCHITECTURE › Theme, › Study calendar and › Saving.
 
 ## Decisions worth keeping
 - No build step, no framework: the app must stay editable and deployable with git push alone.

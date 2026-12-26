@@ -105,6 +105,9 @@ window.Sync = (function () {
     // 단어 문제 기록: 맞힘·틀림 각각 큰 값
     out.vstats = out.vstats || {};
     for (const k in o.vstats || {}) { const a = out.vstats[k] || [0, 0], b = o.vstats[k]; out.vstats[k] = [Math.max(a[0], b[0]), Math.max(a[1], b[1])]; }
+    // 학습 달력: 날짜마다 각각 큰 값
+    out.days = out.days || {};
+    for (const d in o.days || {}) { const a = out.days[d] || {}, b = o.days[d]; out.days[d] = Object.assign({}, a); for (const k in b) out.days[d][k] = Math.max(a[k] || 0, b[k]); }
     // AI로 추가한 단어: 분야별로 합치기
     out.extraVocab = out.extraVocab || {};
     for (const c in o.extraVocab || {}) {
@@ -125,6 +128,8 @@ window.Sync = (function () {
     const later = (a, b, f) => { const m = Object.assign({}, b || {}); for (const k in a || {}) if (!m[k] || f(a[k]) >= f(m[k])) m[k] = a[k]; return m; };
     out.srs = later(out.srs, o.srs, (e) => e.d); out.fixes = later(out.fixes, o.fixes, (e) => e[1]);
     const unionBy = (a = [], b = [], key) => { const seen = new Set(a.map(key)); return a.concat(b.filter((x) => !seen.has(key(x)))); };
+    // 저장한 문장: 복습을 더 최근에 한 쪽의 일정
+    (o.notes || []).forEach((n) => { const x = n.m && (out.notes || []).find((y) => y.phrase === n.phrase); if (x && n.m > (x.m || 0)) Object.assign(x, { b: n.b, d: n.d, m: n.m }); });
     out.notes = unionBy(out.notes, o.notes, (n) => n.phrase).sort((x, y) => y.date - x.date);
     out.writings = unionBy(out.writings, o.writings, (w) => w.kind + "|" + w.date).sort((x, y) => x.date - y.date);
     out.hiddenSeeds = Array.from(new Set([...(out.hiddenSeeds || []), ...(o.hiddenSeeds || [])]));
