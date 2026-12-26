@@ -48,7 +48,8 @@ const LESSON = {
       } else if (await pg.locator("#sp").count()) {
         await pg.evaluate(([L, bad]) => {
           const lines = document.querySelector(".quiz-card").innerText.split("\n").map((x) => x.trim()), hint = document.querySelector(".q-hint").textContent.replace(/ /g, "");
-          const w = L.words.concat(L.review || []).find((x) => lines.includes(x.ko.trim().replace(/\s+/g, " ")) && x.word.replace(/[A-Za-z]/g, (c, k) => (k ? "_" : c)).replace(/ /g, "") === hint);
+          const pr = window.PAIRS.find((x) => lines.includes(x.ko) && x.gap.replace(/[A-Za-z]/g, (c, k) => (k ? "_" : c)) === hint);
+          const w = pr ? { word: pr.gap } : L.words.concat(L.review || []).find((x) => lines.includes(x.ko.trim().replace(/\s+/g, " ")) && x.word.replace(/[A-Za-z]/g, (c, k) => (k ? "_" : c)).replace(/ /g, "") === hint);
           if (bad || !w) return document.querySelector("#giveup").click();
           document.querySelector("#sp").value = w.word; document.querySelector("#spGo").click();
         }, [L, wrongOne]);
@@ -59,6 +60,8 @@ const LESSON = {
           const W = L.words.concat(L.review || []);
           const good = (o) => W.some((w) => (w.word === o && (card.includes(w.ko) || w.example.split(new RegExp(w.word.slice(0, -1) + "\\w*", "i")).some((f) => f.trim().length > 8 && card.includes(f.trim())))) || (w.ko === o && card.includes(w.word)))
             || L.expressions.some((x) => x.phrase === o && card.includes(x.ko)) || L.upgrades.some((x) => x.ups[0] === o && card.split("\n").includes(x.plain));
+          const pq = window.PAIRS.find((x) => card.includes("짝꿍") && card.includes(x.ko)), gq = window.GRAMMAR.find((x) => card.includes("🔀") && card.includes(x.q.replace("___", "_____"))), fixed = pq ? pq.gap : gq && gq.right;
+          if (fixed) { const k = bs.findIndex((b) => b.dataset.w === fixed); if (k < 0) throw new Error("no answer: " + card); return wrongOne ? (k + 1) % 4 : k; }
           const k = bs.findIndex((b) => good(b.dataset.w)); return wrongOne ? (k + 1) % 4 : Math.max(k, 0);
         }, [L, wrongOne]);
         await pg.evaluate((k) => document.querySelectorAll(".choices button")[k].click(), pick);
@@ -90,7 +93,7 @@ const LESSON = {
       }
     }
     if (ai) { await pg.waitForSelector("#lnMode"); await pg.click("#lsPass"); }
-    const QN = 15 + Math.min(5, L.expressions.length) + Math.min(5, L.upgrades.length) + Math.min(5, L.sentences.length);
+    const QN = 13 + 5 + Math.min(4, L.expressions.length) + Math.min(4, L.upgrades.length) + Math.min(4, L.sentences.length);
     await pg.waitForSelector(".quiz-card"); await shot("quiz"); await noOverflow("quiz"); await drill(pg, L, QN, shot);
     await pg.waitForSelector(".score-big"); await pg.click("#lsNext");
     const compose = async (n, tag) => { for (let i = 0; i < n; i++) {

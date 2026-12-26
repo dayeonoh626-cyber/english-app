@@ -35,6 +35,7 @@ Verbatim user messages: `docs/REQUESTS.md`. This file records what was built for
 25. **2026-12-26 Save any sentence or word** (sw v23). Request: be able to save sentences and words the user likes. ☆ on sentences everywhere, tappable words in the lesson's sentences and text, a 저장한 문장 page with writing practice. See ARCHITECTURE › Saving.
 26. **2026-12-26 Dark mode, study calendar, saved-sentence review** (sw v24). Request: "keep updating" (contents chosen by Claude). See ARCHITECTURE › Saving.
 27. **2026-12-26 Dark mode and study calendar removed** (sw v25). The user did not like them; do not suggest or re-add them. Saved-sentence review stays.
+28. **2026-12-26 Collocations and mixed grammar** (sw v26). The user asked for more research on what helps learning; Claude proposed collocations, summary from memory and mixed grammar, and the user chose 1 and 3 (not the summary). 10 of the 50 lesson words are now collocations; 12 mixed grammar questions in 내 실수 노트 and 5 in the lesson quiz, weighted by the learner's own mistakes. Amounts per day did not grow. Evidence: collocation teaching meta-analysis (IRAL, 17 studies), interleaving meta-analysis (Brunmair & Richter 2019).
 
 ## Decisions worth keeping
 - No build step, no framework: the app must stay editable and deployable with git push alone.

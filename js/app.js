@@ -22,7 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
-  const APP_VERSION = "v25"; // sw.js CACHE 숫자와 같이 올려요
+  const APP_VERSION = "v26"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }
@@ -477,17 +477,29 @@
     return {
       compose: bankCompose(pool, LS_N.compose, pats.map((x) => x[0])),
       title: read ? read.title : c.en, title_ko: read ? read.subtitle : c.ko, src: "bank", rid: read ? read.id : "", passage: read ? read.paragraphs.flat().map(([en, ko]) => ({ en, ko })) : [],
-      words: words.map(({ word, pos, ko, example, example_ko }) => ({ word, pos, ko, example, example_ko, v: 1 })),
+      words: mixPairs(words.map(({ word, pos, ko, example, example_ko }) => ({ word, pos, ko, example, example_ko, v: 1 }))),
       sentences: pats.map(([en, ko, pattern, explain]) => ({ en, ko, pattern, explain })),
       expressions: shuffle(PHRASES).slice(0, LS_N.expressions / 2).flatMap((g) => fresh(g.items, (x) => x[0], seenE, 2).map(([phrase, ko, example]) => ({ phrase, ko, example, g: g.id }))),
       upgrades: fresh(UPGRADE.flatMap((g) => g.items), (x) => x[0], seenU, LS_N.upgrades).map(([plain, ups, ko, example]) => ({ plain, ups: ups.split(/\s*·\s*/), ko, example })),
       prompt: q.replace("{en}", c.en), prompt_ko: qKo.replace("{ko}", c.ko), model: LESSON_BANK.models[qi].replace("{en}", c.en),
     };
   }
+  /* 짝꿍 표현: 단어 10개 묶음마다 2개씩 (개수는 그대로, 분야 단어 자리를 바꿔요) */
+  const PAIR = new Map(PAIRS.map((p) => [p.word.toLowerCase(), p])), pairOf = (w) => PAIR.get(norm(w));
+  function pickPairs(n) {
+    const seen = new Set(Object.values(S.lessons).flatMap((L) => L.words.map((w) => norm(w.word))));
+    const late = (p) => (weak(p.word) ? 1 : mastered(p.word) ? 4 : seen.has(norm(p.word)) ? 3 : S.vstats[norm(p.word)] ? 2 : 0);
+    return shuffle(PAIRS).sort((a, b) => late(a) - late(b)).slice(0, n).map(({ word, pos, ko, example, example_ko }) => ({ word, pos, ko, example, example_ko }));
+  }
+  function mixPairs(words) {
+    const n = dayWords(), ps = pickPairs(n / 5), out = words.filter((w) => !pairOf(w.word)).slice(0, n - ps.length);
+    ps.forEach((p, i) => out.splice(Math.min(out.length, Math.floor(i / 2) * LS_N.set + 8 + (i % 2)), 0, p));
+    return out;
+  }
   // AI가 고른 핵심 단어 뒤에 분야 단어장을 붙여 50개로. AI가 못 만든 부분도 기본 자료로 채워요
   function fillLesson(data, b) {
     const have = new Set(data.words.map((w) => norm(w.word)));
-    const out = Object.assign({}, data, { words: data.words.concat(b.words.filter((w) => !have.has(norm(w.word)))).slice(0, dayWords()) });
+    const out = Object.assign({}, data, { words: mixPairs(data.words.concat(b.words.filter((w) => !pairOf(w.word) && !have.has(norm(w.word))))) });
     if (!(out.compose || []).length) out.compose = b.compose;
     if (!(out.passage || []).length) Object.assign(out, { passage: b.passage, rid: b.rid, ptitle: b.title });
     if (!out.prompt) Object.assign(out, { prompt: b.prompt, prompt_ko: b.prompt_ko, model: b.model });
@@ -731,19 +743,61 @@
     return a.slice(i + 1) === b.slice(a.length === b.length ? i + 1 : i) || (a.length === b.length && a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
   }
   function wordQ(v, pool, turn) {
+    const pr = pairOf(v.word);
+    if (pr) { // 짝꿍 표현: 함께 쓰는 단어 하나만 비워요
+      const text = pr.example.replace(new RegExp(pr.word, "i"), (m) => m.replace(new RegExp("\\b" + pr.gap + "\\b", "i"), "_____"));
+      const type = turn > 1 && turn % 2 === 0, base = { info: `${pr.ko} · ${pr.example}`, say: pr.example, show: pr.word, right: pr.gap };
+      const html = `<div class="q-sent">${esc(text)}</div><div class="center small muted" style="margin-top:6px">${esc(pr.ko)}</div>`;
+      return type ? { ...base, type: { word: pr.gap }, label: "🤝 짝꿍 단어를 직접 써 보세요", html: html + `<div class="center q-hint">${esc(pr.gap.replace(/[A-Za-z]/g, (ch, k) => (k ? "_" : ch)).split("").join(" "))}</div>` }
+        : { ...base, label: "🤝 함께 쓰는 짝꿍 단어는?", html, opts: shuffle([pr.gap, ...pr.wrong]) };
+    }
     const bl = blankOf(v.example, v.word), way = turn < 2 ? (turn || !bl ? "ko" : "blank") : turn % 2 ? "en" : "type", info = v.ko + (v.example ? " · " + v.example : ""), say = v.example || v.word;
     if (way === "en") return { label: "이 단어의 뜻은?", html: `<div class="q-word">${esc(v.word)}</div>`, right: v.ko, show: v.word, opts: four(v.ko, pool.map((x) => x.ko)), info, say };
     if (way === "type") return { type: v, label: "뜻에 맞는 단어를 직접 써 보세요", html: `<div class="q-word ko">${esc(v.ko)}</div>${bl ? `<div class="q-sent small">${esc(bl.text)}</div>` : ""}<div class="center q-hint">${esc(v.word.replace(/[A-Za-z]/g, (ch, k) => (k ? "_" : ch)).split("").join(" "))}</div>`, right: v.word, info, say };
     return { label: way === "blank" ? "빈칸에 알맞은 단어는?" : "이 뜻의 단어는?", html: way === "blank" ? `<div class="q-sent">${esc(bl.text)}</div><div class="center small muted" style="margin-top:6px">${esc(v.example_ko || v.ko)}</div>` : `<div class="q-word ko">${esc(v.ko)}</div>`,
       right: v.word, opts: four(v.word, pool.map((x) => x.word)), info, say };
   }
+  /* 헷갈리는 문법 섞어 풀기: 첨삭에서 자주 틀린 유형을 더 많이, 같은 유형이 잇달아 나오지 않게 */
+  const GTYPES = [...new Set(GRAMMAR.map((g) => g.type))];
+  const GRE = [["가정법", /가정법|가정하/], ["관사", /관사|\bthe\b.*붙|a\/an/], ["시제", /시제|완료|과거형|현재형|진행형/], ["전치사", /전치사/], ["수 일치", /수 ?일치|단수|복수|셀 수|불가산|가산/], ["관계사", /관계(대명|부)?사|관계절/], ["동사 형태", /부정사|동명사|분사|동사원형/], ["연결어", /접속사|연결어|접속부사/]];
+  // 예전 첨삭은 유형이 '문법' 하나라서 이유를 보고 나눠요
+  function gramType(x) {
+    if (GTYPES.includes(x.type)) return x.type;
+    const hit = /문법/.test(x.type || "") && GRE.find(([, re]) => re.test(x.reason || ""));
+    return hit ? hit[0] : x.type || "기타";
+  }
+  function gramPick(n) {
+    const w = {}; GTYPES.forEach((t) => (w[t] = 1));
+    fixItems().forEach((f) => { const t = gramType(f.x); if (w[t]) w[t] += 1; });
+    GRAMMAR.forEach((g) => { if (weak(g.id)) w[g.type] += 0.5; });
+    const late = (g) => (weak(g.id) ? 0 : !S.vstats[g.id] ? 1 : mastered(g.id) ? 3 : 2);
+    const by = {}; GTYPES.forEach((t) => (by[t] = shuffle(GRAMMAR.filter((g) => g.type === t)).sort((a, b) => late(a) - late(b))));
+    const out = []; let last = "";
+    while (out.length < n) {
+      const ts = GTYPES.filter((t) => t !== last && by[t].length);
+      let r = Math.random() * ts.reduce((s, t) => s + Math.min(w[t], 5), 0);
+      last = ts.find((t) => (r -= Math.min(w[t], 5)) < 0) || ts[0];
+      out.push(by[last].shift());
+    }
+    return out;
+  }
+  const gramQ = (g) => { const full = g.q.replace("___ ", g.right === "∅" ? "" : g.right + " ").replace("___", g.right).replace(/^./, (c) => c.toUpperCase()); return { g: g.id, label: `🔀 ${g.type} · 빈칸에 알맞은 것은?`, html: `<div class="q-sent">${esc(g.q.replace("___", "_____"))}</div>${g.right === "∅" || g.wrong.includes("∅") ? `<div class="center small muted" style="margin-top:6px">∅ = 아무것도 안 써요</div>` : ""}`, right: g.right, show: full, opts: shuffle([g.right, ...g.wrong]), info: g.why, say: full }; };
+  function mixView() {
+    const frame = (title, desc, body, label) => {
+      view.innerHTML = `<div class="page-head"><h1>${title}</h1><p>${desc}</p></div>${body}${label ? `<div class="dock"><button class="btn btn-block" id="lsNext">${label}</button></div>` : ""}`;
+      focusBar("#/write/mistakes", "내 실수 노트", (Math.min(parseInt(desc) || 0, 12) / 12) * 100, "");
+    };
+    const start = () => drill({ words: [], created: 0 }, "mix", frame, gramPick(12).map(gramQ), { title: "🔀 문법 섞어 풀기", label: "마치기", onEnd: () => { studied(); location.hash = "#/write/mistakes"; }, again: start });
+    start();
+  }
   function lessonQuiz(L, day, frame, next, after) {
     const miss = L.miss || {}, qs = [];
     // 오늘 틀린 단어를 먼저 넣고 나머지를 채워요
-    shuffle(L.words).sort((a, b) => (miss[norm(b.word)] || 0) - (miss[norm(a.word)] || 0)).slice(0, 15).forEach((word, n) => qs.push({ word, turn: miss[norm(word.word)] || n % 2 ? 2 : 1 })); // 틀렸던 단어는 꼭 직접 쓰기
-    shuffle(L.expressions).slice(0, 5).forEach((x) => qs.push({ label: "이 뜻의 표현은?", html: `<div class="q-word ko">${esc(x.ko)}</div>`, right: x.phrase, opts: four(x.phrase, L.expressions.filter((y) => !x.g || y.g !== x.g).map((y) => y.phrase)), info: x.example || "", say: x.example || x.phrase }));
-    shuffle(L.upgrades).slice(0, 5).forEach((x) => qs.push({ label: "더 고급스럽게 바꾸면?", html: `<div class="q-word">${esc(x.plain)}</div>`, right: x.ups[0], opts: four(x.ups[0], L.upgrades.map((y) => y.ups[0])), info: x.ko || "", say: x.example || x.ups[0] }));
-    shuffle(L.sentences).slice(0, 5).forEach((x) => qs.push({ label: "순서대로 눌러 문장을 완성하세요", html: `<div class="q-sent" style="font-family:inherit">${esc(x.ko)}</div>`, order: chunkUp(x.en), right: x.en, info: x.pattern || "", say: x.en }));
+    shuffle(L.words).sort((a, b) => (miss[norm(b.word)] || 0) - (miss[norm(a.word)] || 0)).slice(0, 13).forEach((word, n) => qs.push({ word, turn: miss[norm(word.word)] || n % 2 ? 2 : 1 })); // 틀렸던 단어는 꼭 직접 쓰기
+    gramPick(5).forEach((g) => qs.push(gramQ(g)));
+    shuffle(L.expressions).slice(0, 4).forEach((x) => qs.push({ label: "이 뜻의 표현은?", html: `<div class="q-word ko">${esc(x.ko)}</div>`, right: x.phrase, opts: four(x.phrase, L.expressions.filter((y) => !x.g || y.g !== x.g).map((y) => y.phrase)), info: x.example || "", say: x.example || x.phrase }));
+    shuffle(L.upgrades).slice(0, 4).forEach((x) => qs.push({ label: "더 고급스럽게 바꾸면?", html: `<div class="q-word">${esc(x.plain)}</div>`, right: x.ups[0], opts: four(x.ups[0], L.upgrades.map((y) => y.ups[0])), info: x.ko || "", say: x.example || x.ups[0] }));
+    shuffle(L.sentences).slice(0, 4).forEach((x) => qs.push({ label: "순서대로 눌러 문장을 완성하세요", html: `<div class="q-sent" style="font-family:inherit">${esc(x.ko)}</div>`, order: chunkUp(x.en), right: x.en, info: x.pattern || "", say: x.en }));
     drill(L, day, frame, qs, { title: "🧩 확인 퀴즈", label: after, onEnd: next, onScore: (sc, n) => { const cur = S.lessons[day]; if (cur) { cur.score = [sc, n]; save(); } }, again: () => lessonQuiz(L, day, frame, next, after) });
   }
   /* 문제 풀기: 틀린 문제는 3문제 뒤, 맞히면 6문제 뒤에 한 번 더 (두 번 맞혀야 통과). 점수와 기록은 첫 답만 */
@@ -756,10 +810,10 @@
     const pool = L.words.concat(L.review || []);
     let score = old ? old.score : 0, done = old ? old.done : 0;
     const missed = new Set(old ? old.missed : []);
-    const keep = () => { try { localStorage[DRILL] = JSON.stringify({ key: drillKey(L, day, title), queue, total, score, done, missed: [...missed] }); } catch (e) {} };
+    const keep = () => { if (day === "mix") return; try { localStorage[DRILL] = JSON.stringify({ key: drillKey(L, day, title), queue, total, score, done, missed: [...missed] }); } catch (e) {} };
     const show = () => {
       if (!queue.length) {
-        localStorage.removeItem(DRILL);
+        if (day !== "mix") localStorage.removeItem(DRILL); // 섞어 풀기는 레슨에서 풀던 문제를 덮지 않게 저장하지 않아요
         if (onScore) onScore(score, total);
         const pct = score / total;
         frame(title, missed.size ? `틀린 ${missed.size}문제도 다시 풀어서 다 맞혔어요.` : "한 번에 다 맞혔어요!", `<div class="card center"><div style="font-size:44px">${pct >= 0.9 ? "🏆" : pct >= 0.7 ? "✨" : "💪"}</div><div class="score-big">${score} / ${total}</div><div class="small muted">첫 번째 답 기준</div>${again ? `<button class="btn btn-ghost btn-sm" id="lsAgain" style="margin-top:12px">다시 풀기</button>` : ""}</div>`, label);
@@ -773,7 +827,7 @@
         ${q.type ? `<div class="answer-box spell"><input id="sp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="영어로 입력" /><button class="send-btn" id="spGo" aria-label="확인">${ICON.send}</button></div><button class="link-btn" id="giveup" style="margin-top:10px">모르겠어요</button>` : q.order ? `<div class="ls-built" id="lsBuilt"></div><div class="ls-chunks" id="lsCh"></div>` : `<div class="choices ${/[가-힣]/.test(q.right) ? "" : "en"}">${q.opts.map((o) => `<button data-w="${esc(o)}">${esc(o)}</button>`).join("")}</div>`}<div id="fb" class="fb" aria-live="polite"></div>`, "");
       const answer = (ok) => {
         const w = slot.it.word;
-        if (slot.first) { done++; if (ok) score++; if (w) { recordWord(Object.assign({ cat: L.cat }, w), ok); trackWord(w, L.cat); } }
+        if (slot.first) { done++; if (ok) score++; if (w) { recordWord(Object.assign({ cat: L.cat }, w), ok); trackWord(w, L.cat); } if (slot.it.g) { const s = S.vstats[slot.it.g] || [0, 0]; s[ok ? 0 : 1]++; S.vstats[slot.it.g] = s; save(); } }
         if (!ok) {
           missed.add(slot.n); slot.need = 2;
           const cur = S.lessons[day];
@@ -827,7 +881,7 @@
     return out;
   }
 
-  const lessonTarget = (L) => [...L.words.slice(0, LS_N.core).map((w) => w.word), ...L.expressions.map((x) => x.phrase), ...L.upgrades.map((x) => x.ups[0])];
+  const lessonTarget = (L) => [...L.words.filter((w) => !pairOf(w.word)).slice(0, LS_N.core).map((w) => w.word), ...L.expressions.map((x) => x.phrase), ...L.upgrades.map((x) => x.ups[0])];
 
   /* 듣기: 한 문장씩 섀도잉(듣고 따라 말하기) 또는 받아쓰기 */
   function diffWords(right, mine) {
@@ -964,7 +1018,7 @@
     const p = wordAt(f.sent, f.x.wrong);
     root.innerHTML = `<div class="small muted" style="margin:0 2px 8px">${at + 1} / ${ids.length}</div>
       <div class="card stack"><div class="ls-en">${esc(f.sent.slice(0, p))}<mark class="miss">${esc(f.x.wrong)}</mark>${esc(f.sent.slice(p + f.x.wrong.length))}</div>
-        <div class="small muted">힌트: ${esc(f.x.type || "표현")}</div>
+        <div class="small muted">힌트: ${esc(gramType(f.x))}</div>
         <div class="answer-box spell"><input id="fxIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="색칠한 부분만 고쳐 쓰기" /><button class="send-btn" id="fxGo" aria-label="확인">${ICON.send}</button></div>
         <button class="link-btn" id="fxNo">모르겠어요</button><div id="fxOut"></div></div>`;
     const cl = (t) => norm(t).replace(/’/g, "'").replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim();
@@ -984,14 +1038,16 @@
     $("#fxIn").onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); send(); } };
   }
   function mistakesView(sub) {
+    if (sub === "mix") return mixView();
     const all = fixItems(), due = fixDue(), by = {};
     if (sub === "drill" && due.length) {
       view.innerHTML = `${back("#/write/mistakes", "내 실수 노트")}<div class="page-head"><h1>🩹 다시 고치기</h1><p>색칠한 부분을 바르게 고쳐 보세요</p></div><div id="fx"></div>`;
       return fixRun($("#fx"), due.slice(0, 20).map((f) => f.id), { endLabel: "마치기", onEnd: () => { studied(); location.hash = "#/write/mistakes"; } });
     }
-    all.forEach((f) => { const t = f.x.type || "기타"; (by[t] = by[t] || []).push(f); });
+    all.forEach((f) => { const t = gramType(f.x); (by[t] = by[t] || []).push(f); });
     const types = Object.entries(by).sort((a, b) => b[1].length - a[1].length), max = types.length ? types[0][1].length : 1;
     view.innerHTML = `${back("#/write", "Writing")}<div class="page-head"><h1>🩹 내 실수 노트</h1><p>첨삭에서 고친 부분을 유형별로 모아요 (최근 120일)</p></div>
+      <a class="import-card" href="#/write/mistakes/mix" style="margin:0 0 14px"><span class="ic-ico">🔀</span><span><b>헷갈리는 문법 섞어 풀기</b><span class="small muted">12문제 · 자주 틀리는 유형이 더 많이 나와요</span></span><span class="ic-arrow">›</span></a>
       ${all.length ? `<div class="card">${types.map(([t, l]) => `<div class="sc mk-row"><span>${esc(t)}</span><div class="bar"><i style="width:${(l.length / max) * 100}%"></i></div><b>${l.length}</b></div>`).join("")}</div>
         ${due.length ? `<a class="btn btn-block" style="margin-top:14px" href="#/write/mistakes/drill">다시 고치기 ${Math.min(20, due.length)}개</a>` : `<p class="small muted center" style="margin-top:14px">지금 다시 고칠 문장은 없어요. 첨삭받고 3일 뒤에 나와요.</p>`}
         ${types.map(([t, l]) => `<details class="card phrase-group"><summary>${esc(t)} <span class="small muted">${l.length}</span></summary>${l.slice(-15).reverse().map((f) => `<div class="ph"><div class="chg"><del>${esc(f.x.wrong)}</del> → <ins>${esc(f.x.right)}</ins>${f.ok >= 2 ? " ✓" : ""}</div><div class="small muted">${esc(f.x.reason || "")}</div></div>`).join("")}</details>`).join("")}`
@@ -2022,7 +2078,7 @@
     const k = v.word.toLowerCase();
     const c = showCat && catById(v.cat);
     return `<div class="wr" data-k="${esc(k)}">
-      <div class="wr-top"><b>${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span>${mastered(v.word) ? `<span class="mst" title="문제에서 익힌 단어">✓</span>` : ""}<span style="flex:1"></span><a class="wr-go" href="#/vocab/word/${esc(v.cat || "-")}/${encodeURIComponent(v.word)}" title="이 단어로 글 읽고 토론하기">📰<span class="wg-t"> 글·토론</span></a>${sayBtn(v.word, "sm")}<button class="star ${S.saved[k] ? "on" : ""}" aria-label="저장">${S.saved[k] ? "★" : "☆"}</button></div>
+      <div class="wr-top"><b>${esc(v.word)}</b><span class="bb-pos" style="white-space:nowrap">${pairOf(v.word) ? "짝꿍" : esc(v.pos || "")}</span>${mastered(v.word) ? `<span class="mst" title="문제에서 익힌 단어">✓</span>` : ""}<span style="flex:1"></span><a class="wr-go" href="#/vocab/word/${esc(v.cat || "-")}/${encodeURIComponent(v.word)}" title="이 단어로 글 읽고 토론하기">📰<span class="wg-t"> 글·토론</span></a>${sayBtn(v.word, "sm")}<button class="star ${S.saved[k] ? "on" : ""}" aria-label="저장">${S.saved[k] ? "★" : "☆"}</button></div>
       <div class="wr-ko">${esc(v.ko)}</div>
       ${v.example ? `<div class="wr-ex">${esc(v.example)} <button class="mini-btn" data-say="${esc(v.example)}">🔊</button> ${keepBtn(v.example, v.example_ko, 1)}</div>` : ""}
       ${v.example_ko ? `<div class="wr-exko">${esc(v.example_ko)}</div>` : ""}
@@ -2374,7 +2430,7 @@
       <div class="section-title">더 보기</div>
       <div class="tf-types">
         ${row("#/write/compose", "🇰🇷", "심화 영작", "한국어 뜻 → 영어로 쓰기 → 첨삭")}
-        ${row("#/write/mistakes", "🩹", "내 실수 노트", "자주 틀리는 유형 · 다시 고치기", (() => { const n = fixDue().length; return n ? n + "개 고치기" : ""; })())}
+        ${row("#/write/mistakes", "🩹", "내 실수 노트", "다시 고치기 · 헷갈리는 문법 섞어 풀기", (() => { const n = fixDue().length; return n ? n + "개 고치기" : ""; })())}
         ${row("#/write/upgrade", "🚀", "Expression Upgrade", "쉬운 단어 → 학술·전문 용어", nUp + "개")}
         ${row("#/write/phrases", "📚", "표현 뱅크", "주장·완곡·반박·인용 표현", PHRASES.reduce((n, g) => n + g.items.length, 0) + "개")}
         ${row("#/write/sentences", "⭐", "저장한 문장", "☆로 모은 문장 · 며칠 뒤 다시 영작", S.notes.filter((n) => n.s).length + "개")}

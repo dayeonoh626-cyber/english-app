@@ -114,7 +114,7 @@ window.AI = (function () {
   const CORRECTION_RULES = `CORRECTING the learner's English:
 - Check grammar (tense, articles, prepositions, agreement, word order, countability), vocabulary choice and collocation, spelling, register and naturalness.
 - "corrected": the learner's whole message rewritten as correct, natural English that keeps their meaning and their own level of formality. If there was nothing wrong, repeat it unchanged.
-- "corrections": one entry per real mistake. "wrong" = exact wrong fragment, "right" = fixed fragment, "type" = one of 문법 / 어휘 / 철자 / 표현 / 어조, "reason" = in Korean, one or two kind sentences on WHY and the rule behind it.
+- "corrections": one entry per real mistake. "wrong" = exact wrong fragment, "right" = fixed fragment, "type" = one of 관사 / 시제 / 전치사 / 수 일치 / 동사 형태 / 관계사 / 연결어 / 가정법 / 문법 (other grammar) / 어휘 / 철자 / 표현 / 어조, "reason" = in Korean, one or two kind sentences on WHY and the rule behind it.
 - Ignore missing final punctuation and a lowercase first letter. Do not flag something that is correct just because another phrasing exists.
 - "upgrade": ALWAYS give a more sophisticated, precise way a highly educated native speaker would express the same idea in this context (richer vocabulary, a stronger structure, an idiom or a discussion phrase) — even if the learner's sentence was perfect. Keep it one or two sentences.
 - "upgrade_note": in Korean, which words/structures in "upgrade" are worth stealing and why (one or two sentences).
@@ -364,7 +364,7 @@ Return JSON:
 - "scores": each 1–10 — content (task/accuracy of content), organisation (coherence, cohesion), vocabulary (range, precision, collocation, register), grammar (range and accuracy).
 - "overall": Korean, 2–3 sentences overall feedback.
 - "corrected": the learner's text with only the errors fixed (keep their wording otherwise).
-- "corrections": every real error: "wrong", "right", "type" (문법 / 어휘 / 철자 / 표현 / 어조 / 구성), "reason" in Korean.
+- "corrections": every real error: "wrong", "right", "type" (관사 / 시제 / 전치사 / 수 일치 / 동사 형태 / 관계사 / 연결어 / 가정법 / 문법 (other grammar) / 어휘 / 철자 / 표현 / 어조 / 구성), "reason" in Korean.
 - "upgraded": the learner's text rewritten as a highly proficient academic writer would write it, keeping their ideas.
 - "upgrade_notes": 3–6 expressions/structures used in "upgraded" worth learning: "phrase" (English) and "why" (Korean).
 - "strengths": Korean, what the learner did well (1–2 sentences).
@@ -493,7 +493,7 @@ LEARNER'S ENGLISH: """${text}"""
 Return JSON:
 - "score": 1–10 (meaning conveyed, accuracy, naturalness, register).
 - "overall": Korean, 1–2 sentences: does it convey the full meaning, and what is good or missing?
-- "corrections": every real error or unnatural phrase: "wrong" (exact fragment), "right", "type" (문법 / 어휘 / 철자 / 표현 / 어조 / 의미), "reason" in Korean. Empty if none.
+- "corrections": every real error or unnatural phrase: "wrong" (exact fragment), "right", "type" (관사 / 시제 / 전치사 / 수 일치 / 동사 형태 / 관계사 / 연결어 / 가정법 / 문법 (other grammar) / 어휘 / 철자 / 표현 / 어조 / 의미), "reason" in Korean. Empty if none.
 - "corrected": the learner's sentence with only the errors fixed.
 - "upgraded": the learner's sentence raised to sophisticated C1–C2 English, keeping its approach where possible.
 - "upgrade_notes": 1–3 expressions or structures from "upgraded" worth learning: "phrase" (English) and "why" (Korean).`,
