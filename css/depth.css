@@ -579,3 +579,6 @@ body { word-break: keep-all; overflow-wrap: break-word; } /* 한글이 단어 �
 .gen-box > summary { cursor: pointer; font-weight: 700; min-height: 28px; }
 .ls-nx { margin-top: 14px; }
 .ls-nx .link-btn { padding: 0; }
+.keep.on { color: #8A5A00; background: var(--sun-soft); }
+.wr-ex .keep, .ph-ex .keep { font-style: normal; }
+.note .ls-en { font-size: 16px; line-height: 1.5; font-weight: 600; }

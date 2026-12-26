@@ -213,3 +213,5 @@ https://dayeonoh626-cyber.github.io/deutsch-app/
 모든 분야에서 글을 10개씩 미리 넣어둬
 
 2번도 진행해
+
+맘에드는 문장이나 단어 저장할 수 있게해줘

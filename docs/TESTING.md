@@ -24,6 +24,8 @@ Each script injects a `MOCK` that replaces `AI.*` (AI cannot run on localhost be
 
 `node tools/tests/test_reads.js [out/]` covers the 220 built-in texts and the lesson made ahead.
 
+`node tools/tests/test_keep.js [out/]` covers saving sentences and words everywhere, the saved list and its writing practice.
+
 `node tools/tests/test_ux.js` covers resuming, scroll memory, focus screens and number keys.
 
 `node tools/tests/test_practice.js [out/]` covers spaced checks, typed answers, mistake re-fixing, listening, speaking (fake recognition), the skip options and old-lesson migration.
