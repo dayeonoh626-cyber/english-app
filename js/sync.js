@@ -105,9 +105,6 @@ window.Sync = (function () {
     // 단어 문제 기록: 맞힘·틀림 각각 큰 값
     out.vstats = out.vstats || {};
     for (const k in o.vstats || {}) { const a = out.vstats[k] || [0, 0], b = o.vstats[k]; out.vstats[k] = [Math.max(a[0], b[0]), Math.max(a[1], b[1])]; }
-    // 학습 달력: 날짜마다 각각 큰 값
-    out.days = out.days || {};
-    for (const d in o.days || {}) { const a = out.days[d] || {}, b = o.days[d]; out.days[d] = Object.assign({}, a); for (const k in b) out.days[d][k] = Math.max(a[k] || 0, b[k]); }
     // AI로 추가한 단어: 분야별로 합치기
     out.extraVocab = out.extraVocab || {};
     for (const c in o.extraVocab || {}) {

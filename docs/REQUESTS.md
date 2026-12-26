@@ -217,3 +217,5 @@ https://dayeonoh626-cyber.github.io/deutsch-app/
 맘에드는 문장이나 단어 저장할 수 있게해줘
 
 계속 업데이트 해봐
+
+흠 다크모드랑 달력는 별로

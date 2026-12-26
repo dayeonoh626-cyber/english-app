@@ -22,7 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
-  const APP_VERSION = "v24"; // sw.js CACHE 숫자와 같이 올려요
+  const APP_VERSION = "v25"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }
@@ -39,7 +39,6 @@
     srs: {},             // 맞힌 단어 → { c 분야, b 단계, d 다음 확인 날(일 번호), w 단어장에 없는 단어 내용 }
     fixes: {},           // "첨삭 시각|번호" → [다시 맞힌 횟수, 다음에 고칠 시각]
     vstats: {},          // 단어 → [맞힘, 틀림]
-    days: {},            // 날짜 → { w 푼 단어 문제, l 레슨 완료 } (학습 달력, 최근 400일)
     chat: null,
     discuss: {},
     hiddenSeeds: [],     // 지운 샘플 글
@@ -71,14 +70,8 @@
   }
   function forget(kind, id) { S.tomb[kind + ":" + id] = Date.now(); }
   function unsave(k) { delete S.saved[k]; forget("saved", k); }
-  function logDay(k, n = 1) {
-    const d = (S.days[dayStr()] = S.days[dayStr()] || {});
-    if (k) d[k] = (d[k] || 0) + n;
-    const all = Object.keys(S.days); if (all.length > 400) all.sort().slice(0, -400).forEach((x) => delete S.days[x]);
-  }
   function studied() {
     const t = dayStr();
-    if (!S.days[t]) { logDay(); save(); }
     if (S.streak.last !== t) {
       const y = dayStr(new Date(Date.now() - 864e5));
       S.streak.count = S.streak.last === y ? S.streak.count + 1 : 1;
@@ -242,7 +235,7 @@
     closeBubble(); closePanel(); document.body.classList.remove("focus");
     const h = location.hash.replace(/^#\/?/, "");
     const parts = h.split("/").map(decodeURIComponent);
-    const tab = { "": "home", cat: "home", read: "home", import: "home", lesson: "home", vocab: "vocab", write: "write", chat: "chat", settings: "", stats: "home" }[parts[0]] ?? "home";
+    const tab = { "": "home", cat: "home", read: "home", import: "home", lesson: "home", vocab: "vocab", write: "write", chat: "chat", settings: "" }[parts[0]] ?? "home";
     $$(".tabbar a").forEach((a) => { a.classList.toggle("active", a.dataset.tab === tab); if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     document.body.dataset.page = parts[0] || "home";
     window.scrollTo(0, 0);
@@ -268,7 +261,6 @@
         case "vocab": vocabView(parts[1], parts[2], parts[3]); break;
         case "write": writeView(parts[1], parts[2], parts[3]); break;
         case "chat": chatView(); break;
-        case "stats": statsView(); break;
         case "settings": settingsView(); break;
         default: home();
       }
@@ -316,7 +308,7 @@
       </div>
       ${lessonCard()}${todoRow()}
       <div class="stat-row">
-        <a class="stat" href="#/stats"><b>${readN}</b><span>읽은 글</span></a>
+        <div class="stat"><b>${readN}</b><span>읽은 글</span></div>
         <a class="stat" href="#/vocab/saved"><b>${Object.keys(S.saved).length}</b><span>내 단어</span></a>
         <a class="stat" href="#/write/sentences"><b>${S.notes.length}</b><span>문장·표현</span></a>
         <a class="stat" href="#/write"><b>${S.writings.length}</b><span>첨삭</span></a>
@@ -337,7 +329,7 @@
   // 홈: 오늘 밀린 복습을 한 번에 갈 수 있게
   function todoRow() {
     const w = savedDue().length, f = fixDue().length, d = streakNow();
-    const x = [`<a href="#/stats">${d > 1 ? `🔥 ${d}일 연속` : "📅 학습 달력"} ›</a>`, w ? `<a href="#/vocab/review">🃏 단어 복습 ${w} ›</a>` : "", f ? `<a href="#/write/mistakes">🩹 실수 고치기 ${f} ›</a>` : "", sentDue().length ? `<a href="#/write/sentences">⭐ 문장 복습 ${sentDue().length} ›</a>` : ""].join("");
+    const x = [d > 1 ? `<span>🔥 ${d}일 연속</span>` : "", w ? `<a href="#/vocab/review">🃏 단어 복습 ${w} ›</a>` : "", f ? `<a href="#/write/mistakes">🩹 실수 고치기 ${f} ›</a>` : "", sentDue().length ? `<a href="#/write/sentences">⭐ 문장 복습 ${sentDue().length} ›</a>` : ""].join("");
     return x ? `<div class="todo">${x}</div>` : "";
   }
 
@@ -1034,7 +1026,6 @@
 
   function lessonDone(L, day) {
     if (!L.done) {
-      if (day === dayStr()) logDay("l");
       L.done = Date.now(); L.step = 99; L.review = []; L.fix = []; // 복습 단어 사본은 공간만 차지해서 비워요
       save(); studied();
       localStorage.removeItem("mongle-draft-lesson-" + day);
@@ -2154,7 +2145,7 @@
     const k = v.word.toLowerCase();
     const s = S.vstats[k] || [0, 0];
     s[ok ? 0 : 1]++;
-    S.vstats[k] = s; logDay("w");
+    S.vstats[k] = s;
     if (!ok) { saveWord(v); const sv = S.saved[k]; sv.box = 0; sv.due = 0; delete S.srs[k]; }
     else if (S.saved[k]) { const sv = S.saved[k]; sv.box = weak(k) ? 1 : Math.min(5, (sv.box || 0) + 1); sv.due = new Date().setHours(0, 0, 0, 0) + GAPS[sv.box] * 864e5; } // 날짜가 바뀌면 바로 나오게
     save();
@@ -2650,37 +2641,6 @@
     if ($("#ntDrill")) $("#ntDrill").onclick = () => { compSet = { items: shuffle(due.length ? due : drill).slice(0, 15).map((n) => ({ ko: n.why, en: n.phrase })), at: 0 }; location.hash = "#/write/compose"; };
   }
 
-  /* ================= 학습 달력 ================= */
-  let calAt = null, calDay = "";
-  function statsView() {
-    // 읽기·쓰기는 이미 있는 기록에서 세고, 단어·레슨은 S.days에서
-    const tot = {}, add = (d, k, n = 1) => { const x = (tot[d] = tot[d] || { w: 0, l: 0, r: 0, t: 0 }); x[k] += n; };
-    Object.entries(S.days).forEach(([d, x]) => { add(d, "w", x.w || 0); add(d, "l", x.l || 0); });
-    Object.entries(S.lessons).forEach(([d, L]) => { if (L.done && !(tot[d] && tot[d].l)) add(d, "l"); });
-    Object.values(S.read).forEach((ts) => { if (ts > 1e12) add(dayStr(new Date(ts)), "r"); });
-    S.writings.forEach((w) => { if (w.date > 1e12) add(dayStr(new Date(w.date)), "t"); });
-    const score = (x) => (x ? x.w / 10 + x.l * 5 + x.r * 2 + x.t : 0), lv = (x) => (!x ? 0 : score(x) >= 10 ? 3 : score(x) >= 4 ? 2 : 1);
-    const now = new Date(); calAt = calAt || [now.getFullYear(), now.getMonth()];
-    const [Y, Mo] = calAt, first = new Date(Y, Mo, 1), n = new Date(Y, Mo + 1, 0).getDate(), today = dayStr();
-    const cells = [...Array(n).keys()].map((i) => dayStr(new Date(Y, Mo, i + 1)));
-    const week = (off) => { const s = { w: 0, l: 0, r: 0, t: 0, d: 0 }; for (let i = 0; i < 7; i++) { const x = tot[dayStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i - off))]; if (x) { s.d++; ["w", "l", "r", "t"].forEach((k) => (s[k] += x[k])); } } return s; };
-    const a = week(0), b = week(7), sel = calDay && calDay.startsWith(cells[0].slice(0, 7)) ? calDay : "";
-    const line = (x) => [x.l && "레슨 완료", x.w && `단어 문제 ${x.w}개`, x.r && `글 ${x.r}편`, x.t && `쓰기 ${x.t}번`].filter(Boolean).join(" · ") || "공부한 날이에요";
-    view.innerHTML = `${back("#/", "홈")}
-      <div class="page-head"><h1>📅 학습 달력</h1><p>${streakNow() ? `🔥 ${streakNow()}일 연속 · ` : ""}이번 달 ${Object.keys(tot).filter((d) => d.startsWith(today.slice(0, 7))).length}일 공부했어요</p></div>
-      <div class="card">
-        <div class="row-between" style="margin-bottom:10px"><button class="tog" id="cPrev" aria-label="이전 달">‹</button><b>${Y}년 ${Mo + 1}월</b><button class="tog" id="cNext" aria-label="다음 달" ${Y === now.getFullYear() && Mo === now.getMonth() ? "disabled style=\"opacity:.35\"" : ""}>›</button></div>
-        <div class="cal">${["일", "월", "화", "수", "목", "금", "토"].map((x) => `<span>${x}</span>`).join("")}${"<i></i>".repeat(first.getDay())}${cells.map((d, i) => `<button data-d="${d}" class="c${lv(tot[d])}${d === today ? " today" : ""}${d === sel ? " on" : ""}" ${d > today ? "disabled" : ""} aria-label="${Mo + 1}월 ${i + 1}일${tot[d] ? ", " + line(tot[d]) : ""}">${i + 1}</button>`).join("")}</div>
-        <p class="small muted" style="margin-top:12px">${sel ? `<b>${Mo + 1}월 ${+sel.slice(8)}일</b> · ${tot[sel] ? line(tot[sel]) : "기록이 없어요"}` : "날짜를 누르면 그날 한 공부가 나와요. 색이 진할수록 많이 한 날이에요."}</p>
-      </div>
-      <div class="section-title">최근 7일 <small>${a.d}일 공부</small></div>
-      <div class="wk">${[["l", "레슨"], ["w", "단어 문제"], ["r", "읽은 글"], ["t", "쓰기"]].map(([k, l]) => `<div><b>${a[k]}</b><span>${l}</span><span>지난주 ${b[k]}</span></div>`).join("")}</div>
-      <p class="small muted" style="margin:10px 2px">단어 문제 수는 이 기능이 생긴 뒤부터 세요.</p>`;
-    const move = (k) => { const d = new Date(Y, Mo + k, 1); calAt = [d.getFullYear(), d.getMonth()]; calDay = ""; statsView(); };
-    $("#cPrev").onclick = () => move(-1); $("#cNext").onclick = () => move(1);
-    $$(".cal button").forEach((x) => (x.onclick = () => { calDay = x.dataset.d === calDay ? "" : x.dataset.d; statsView(); }));
-  }
-
   /* ================= SETTINGS ================= */
   function settingsView() {
     const st = S.settings;
@@ -2688,8 +2648,6 @@
       <div class="page-head"><h1>설정</h1></div>
       <div class="section-title">☁️ 계정 · 기기 동기화</div>
       ${accountHtml()}
-      <div class="section-title">🌙 화면</div>
-      <div class="card"><div class="pill-group" id="theme">${[["auto", "기기 설정 따라"], ["light", "☀️ 밝게"], ["dark", "🌙 어둡게"]].map(([k, l]) => `<button data-t="${k}" class="${(localStorage.getItem("mongle-theme") || "auto") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
       <div class="section-title">🔊 소리</div>
       <div class="card stack">
         <div class="field"><label>발음</label><div class="pill-group" id="acc">${[["en-US", "🇺🇸 미국"], ["en-GB", "🇬🇧 영국"], ["en-AU", "🇦🇺 호주"]].map(([k, l]) => `<button data-a="${k}" class="${k === st.accent ? "on" : ""}">${l}</button>`).join("")}</div></div>
@@ -2780,7 +2738,6 @@
         S = Object.assign(structuredClone(DEFAULTS), d, keepSync); S.settings = Object.assign(structuredClone(DEFAULTS.settings), d.settings); save(); toast("불러왔어요"); route();
       } catch (err) { toast("백업 파일을 읽지 못했어요"); }
     };
-    $$("#theme button").forEach((b) => (b.onclick = () => { localStorage.setItem("mongle-theme", b.dataset.t); applyTheme(); $$("#theme button").forEach((x) => x.classList.toggle("on", x === b)); }));
     $("#clearCache").onclick = () => { S.lookups = {}; S.sents = {}; save(); toast("캐시를 비웠어요"); route(); };
     $("#resetAll").onclick = () => {
       if (!confirm(Sync.verified() ? "읽기 자료·단어장·노트·첨삭·대화 기록을 로그인한 모든 기기에서 지울까요?" : "읽기 자료·단어장·노트·첨삭·대화 기록을 모두 지울까요?")) return;
@@ -2792,7 +2749,7 @@
 
   /* ================= 동기화 (다른 기기와 기록 맞추기) ================= */
   const DEVICE = localStorage.getItem("mongle-device") || (() => { const d = uid(); localStorage.setItem("mongle-device", d); return d; })();
-  const SYNC_KEYS = ["articles", "analysis", "read", "saved", "notes", "writings", "extraVocab", "upgradeCat", "lessons", "srs", "fixes", "chat", "discuss", "vstats", "days", "streak", "hiddenSeeds", "tomb", "resetAt"];
+  const SYNC_KEYS = ["articles", "analysis", "read", "saved", "notes", "writings", "extraVocab", "upgradeCat", "lessons", "srs", "fixes", "chat", "discuss", "vstats", "streak", "hiddenSeeds", "tomb", "resetAt"];
   const syncState = () => { const o = {}; SYNC_KEYS.forEach((k) => (o[k] = S[k])); return JSON.parse(JSON.stringify(o)); };
   let syncT = null, syncChain = Promise.resolve(), syncInfo = { status: "off", at: 0, msg: "" };
 

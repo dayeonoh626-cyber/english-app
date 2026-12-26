@@ -583,38 +583,6 @@ body { word-break: keep-all; overflow-wrap: break-word; } /* 한글이 단어 �
 .wr-ex .keep, .ph-ex .keep { font-style: normal; }
 .note .ls-en { font-size: 16px; line-height: 1.5; font-weight: 600; }
 
-/* ================= 다크 모드 (색은 모두 변수로만 바꿔요) ================= */
 :root { color-scheme: light; }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #141518; --bg-soft: #24262B; --card: #1C1E22; --ink: #ECEAE4; --ink-2: #C3C3C0; --muted: #9A9DA5; --line: #33363D;
-  --primary: #ECEAE4; --primary-dk: #FFFFFF; --primary-soft: #2A2C32; --primary-hv: #FFFFFF; --on-ink: #17181C;
-  --accent: #E0825F; --accent-soft: #3A261E; --sun: #D9AE57; --sun-soft: #352C1A; --mint: #63B98F; --mint-soft: #1B3127;
-  --sky: #86AFE3; --sky-soft: #1E2A3B; --berry: #E98079; --berry-soft: #3B2221; --lilac: #ADA4E4; --lilac-soft: #292640;
-  --sun-tx: #E8C57C; --accent-tx: #F0A98E; --mint-tx: #8AD4AE; --berry-tx: #F29AA6; --sky-tx: #A9C8EE;
-  --bar: rgba(20, 21, 24, .92); --bar2: rgba(28, 30, 34, .9); --shadow: none;
-}
-/* 큰 진한 카드는 어두운 화면에서 하얗게 번쩍이지 않게 */
-[data-theme="dark"] :is(.today-topic, .thesis, .band) { background: #2A2D34; color: #ECEAE4; }
-[data-theme="dark"] .today-topic .sp-label { color: #ECEAE4; }
-[data-theme="dark"] .toast { background: #3A3D45; color: #ECEAE4; }
-[data-theme="dark"] .bubble { box-shadow: 0 12px 32px -8px rgba(0, 0, 0, .7); }
-[data-theme="dark"] .hide-en .ls-en:not(.peek) { opacity: .8; }
 .discuss-btn { color: #fff; }
-[data-theme="dark"] .discuss-btn { background: #B24E2D !important; }
-
-/* 학습 달력 */
-.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
-.cal > span { text-align: center; font-size: 11.5px; color: var(--muted); font-weight: 600; padding-bottom: 2px; }
-.cal button { aspect-ratio: 1; max-height: 54px; width: 100%; border-radius: 10px; font-size: 13px; font-weight: 600; color: var(--ink-2); background: var(--bg-soft); border: 1.5px solid transparent; }
-.cal button[disabled] { opacity: .45; }
-.cal .c1 { background: color-mix(in srgb, var(--mint) 22%, var(--card)); color: var(--ink); }
-.cal .c2 { background: color-mix(in srgb, var(--mint) 42%, var(--card)); color: var(--ink); }
-.cal .c3 { background: var(--mint); color: var(--on-ink); }
-.cal .today { border-color: var(--accent); }
-.cal .on { border-color: var(--ink); }
-.wk { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.wk > div { background: var(--bg-soft); border-radius: 12px; padding: 10px 6px; text-align: center; }
-.wk b { display: block; font-size: 20px; }
-.wk span { font-size: 11.5px; color: var(--muted); display: block; }
 .msg .who { color: var(--accent-tx); }
