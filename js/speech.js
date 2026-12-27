@@ -126,7 +126,7 @@ window.Speech = (function () {
     const k = voiceKey(text), path = `audio/${k.slice(-1)}/${k}.m4a`;
     if (recMem.has(k)) return recMem.get(k);
     let cache = null, blob = null;
-    try { cache = await caches.open("mongle-voice"); const hit = await cache.match(path); if (hit) blob = await hit.blob(); } catch (e) {}
+    try { cache = await caches.open("mongle-voice2"); const hit = await cache.match(path); if (hit) blob = await hit.blob(); } catch (e) {}
     if (!blob) {
       const res = await fetch(path, window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(6000) } : {});
       if (!res.ok) throw new Error("no recording " + res.status);

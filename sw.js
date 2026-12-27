@@ -1,5 +1,5 @@
 /* 오프라인 지원 — 새 버전을 올릴 때 CACHE 숫자를 올려요 */
-const CACHE = "mongle-v30";
+const CACHE = "mongle-v31";
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "css/style.css", "css/depth.css",
   "js/config.js", "js/data/categories.js", "js/data/articles.js", "js/data/phrases.js", "js/data/toefl.js", "js/data/upgrade.js", "js/data/lesson.js", "js/data/pairs.js", "js/data/grammar.js", "js/data/voice.js",
@@ -11,7 +11,7 @@ const VOCAB = ["politics", "realestate", "crafts", "interior", "law", "hospitali
 const CDN = ["cdn.jsdelivr.net", "www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE).then(() => { VOCAB.forEach((u) => c.add(u).catch(() => {})); })).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== "mongle-tts" && k !== "mongle-voice").map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== "mongle-tts" && k !== "mongle-voice2").map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
   const req = e.request;
