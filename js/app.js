@@ -22,7 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
-  const APP_VERSION = "v28"; // sw.js CACHE 숫자와 같이 올려요
+  const APP_VERSION = "v29"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }
@@ -323,11 +323,13 @@
     if (isBack && spots[to]) [0, 120, 400].forEach((ms) => setTimeout(() => { if (here() === to && window.scrollY < 5) window.scrollTo(0, spots[to]); }, ms));
   });
   // 집중 화면: 탭을 숨기고 위에 나가기·진행 막대만 보여요 (레슨 단계, 문제 풀기)
-  function focusBar(href, label, pct, text) {
+  // 로고 줄은 그대로 두고, 그 아래 한 줄에 나가기·제목·순서·진행 막대를 보여 줘요
+  function focusBar(href, label, pct, text, title = label) {
     document.body.classList.add("focus");
-    $("#fbar").innerHTML = `<a href="${href}" class="fb-x" aria-label="${esc(label)}(으)로 나가기">${ICON.close || "✕"}</a><div class="prog" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><span class="fb-n">${text}</span>`;
+    $("#fbar").innerHTML = `<a href="${href}" class="fb-x" aria-label="${esc(label)}(으)로 나가기">${ICON.close || "✕"}</a><b class="fb-title">${esc(title)}</b><span class="fb-n">${text}</span><div class="prog" role="progressbar" aria-valuenow="${Math.round(pct)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`;
     $("#fbar .fb-x").onclick = (e) => { if (location.hash === href) { e.preventDefault(); route(); } };
   }
+  const quizTop = (label, stat) => `<div class="q-top"><span class="q-label">${label}</span>${stat ? `<span class="q-stat">${stat}</span>` : ""}</div>`;
   const reveal = (el) => el && el.scrollIntoView({ behavior: "smooth", block: "start" });
   // 키보드가 있으면 1~4로 보기 고르기
   document.addEventListener("keydown", (e) => {
@@ -651,10 +653,30 @@
       if (day === dayStr()) prepNext();
       const to = following(cur); location.hash = `#/lesson/${day}/${to ? to[0] : "done"}`;
     };
+    /* ‹ 이전: 확인 문제 → 단어 목록 → 앞 묶음·앞 문장 → 앞 단계. 이미 끝낸 단계에서는 '다음 ›'으로 바로 돌아올 수 있어요 */
+    const POS = { words: ["setAt", Math.ceil(L.words.length / LS_N.set)], compose: ["cpAt", (L.compose || []).length], listen: ["lnAt", Math.min(LS_N.listen, ((L.passage || []).length ? L.passage : L.sentences).length)] };
+    let checking = false; // 단어 확인 문제를 푸는 중
+    const move = (dir) => {
+      const cur = S.lessons[day], pos = POS[step]; if (!cur) return (location.hash = "#/lesson");
+      if (checking && dir < 0) return route();
+      const at = pos ? Math.min(cur[pos[0]] || 0, pos[1] - 1) + dir : -1;
+      if (pos && at >= 0 && at < pos[1]) { cur[pos[0]] = at; save(); route(); return window.scrollTo(0, 0); }
+      if (dir > 0) { if (pos) cur[pos[0]] = 0; return next("skip"); } // 끝낸 기록은 그대로 둬요
+      const [to] = steps[i - 1], tp = POS[to];
+      if (tp) cur[tp[0]] = Math.max(0, tp[1] - 1); // 앞 단계의 마지막 부분으로
+      save(); location.hash = `#/lesson/${day}/${to}`;
+    };
+    const nav = () => {
+      const canBack = i > 0 || checking || (step === "words" && (S.lessons[day] || L).setAt > 0);
+      if (canBack) $("#fbar .fb-x").insertAdjacentHTML("afterend", `<button class="fb-go" id="lsPrev">‹ 이전</button>`);
+      if (didOf(S.lessons[day] || L)[step]) $("#fbar .fb-n").insertAdjacentHTML("afterend", `<button class="fb-go" id="lsFwd">다음 ›</button>`);
+      if (canBack) $("#lsPrev").onclick = () => move(-1);
+      if ($("#lsFwd")) $("#lsFwd").onclick = () => move(1);
+    };
     const frame = (title, desc, body, label = "다음") => {
       view.innerHTML = `<div class="page-head"><h1>${title}</h1><p>${desc}</p></div>${body}
         ${label ? `<div class="dock"><button class="btn btn-block" id="lsNext">${label}</button></div>` : ""}`;
-      focusBar("#/lesson/" + day, "레슨", (i / steps.length) * 100, `${i + 1}/${steps.length}`);
+      focusBar("#/lesson/" + day, "레슨", (i / steps.length) * 100, `${i + 1} / ${steps.length} 단계`, "오늘의 레슨"); nav();
       if (label) $("#lsNext").onclick = () => next();
       if (CAN_SKIP.includes(step)) {
         view.insertAdjacentHTML("beforeend", `<div class="ls-skip"><button class="link-btn" id="lsPass">이 단계 건너뛰기 ›</button>${ORAL.includes(step) ? `<button class="link-btn" id="lsNoOral">앞으로 듣기·말하기 빼기</button>` : ""}</div>`);
@@ -678,7 +700,7 @@
       bindWordRows($("#lsW"), part); bindPlayAll($("#lsPlay"), part, $("#lsW"));
       $("#lsSkip").onclick = () => { part.forEach((w) => { if (!S.srs[norm(w.word)]) trackWord(w, L.cat); }); go(); };
       const label = last ? after : `다음 단어 ${at + 2}/${sets}`;
-      $("#lsNext").onclick = () => { window.scrollTo(0, 0); drill(L, day, frame, shuffle(part).map((word) => ({ word })), { title: dt, label, onEnd: go }); };
+      $("#lsNext").onclick = () => { window.scrollTo(0, 0); checking = true; drill(L, day, frame, shuffle(part).map((word) => ({ word })), { title: dt, label, onEnd: go }); };
     } else if (step === "review") {
       drill(L, day, frame, L.review.map((word) => ({ word, turn: word.t })), { title: "🔁 지난 단어 복습", label: after, onEnd: next });
     } else if (step === "fix") {
@@ -945,8 +967,12 @@
       }
       const slot = queue.shift(), q = slot.it.word ? wordQ(slot.it.word, pool, slot.turn) : slot.it;
       const back2 = queue.filter((x) => !x.first).length + (slot.first ? 0 : 1);
-      frame(title, `${Math.min(done + (slot.first ? 1 : 0), total)} / ${total} · 맞힘 ${score}${back2 ? ` · 🔁 다시 볼 문제 ${back2}` : ""}`, `<div class="quiz-card"><div class="q-label">${slot.first ? "" : "🔁 다시 · "}${q.label}</div>${q.html}</div>
+      frame(title, `${Math.min(done + (slot.first ? 1 : 0), total)} / ${total} · 맞힘 ${score}${back2 ? ` · 🔁 다시 볼 문제 ${back2}` : ""}`, `<div class="quiz-card">${quizTop((slot.first ? "" : "🔁 다시 · ") + q.label, `맞힘 ${score}${back2 ? ` · 🔁 ${back2}` : ""}`)}${q.html}</div>
         ${q.type ? `<div class="answer-box spell"><input id="sp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="영어로 입력" /><button class="send-btn" id="spGo" aria-label="확인">${ICON.send}</button></div><button class="link-btn" id="giveup" style="margin-top:10px">모르겠어요</button>` : q.order ? `<div class="ls-built" id="lsBuilt"></div><div class="ls-chunks" id="lsCh"></div>` : `<div class="choices ${/[가-힣]/.test(q.right) ? "" : "en"}">${q.opts.map((o) => `<button data-w="${esc(o)}">${esc(o)}</button>`).join("")}</div>`}<div id="fb" class="fb" aria-live="polite"></div>`, "");
+      // 문제 화면에서는 레슨 단계 대신 지금 몇 번째 문제인지 보여 줘요 (큰 제목은 화면 읽기용으로만 남겨요)
+      const at = Math.min(done + (slot.first ? 1 : 0), total);
+      $("#fbar .fb-title").textContent = title; $("#fbar .fb-n").textContent = `${at} / ${total}`;
+      $("#fbar .prog i").style.width = (done / total) * 100 + "%"; $("#fbar .prog").setAttribute("aria-valuenow", Math.round((done / total) * 100));
       const answer = (ok) => {
         const w = slot.it.word;
         if (slot.first) { done++; if (ok) score++; if (w) { recordWord(Object.assign({ cat: L.cat }, w), ok); trackWord(w, L.cat); } if (slot.it.g) { const s = S.vstats[slot.it.g] || [0, 0]; s[ok ? 0 : 1]++; S.vstats[slot.it.g] = s; save(); } }
@@ -2357,20 +2383,21 @@
       const { v, m, bl, retry } = qs[i];
       let prompt = "", body = "";
       if (m === "ko") {
-        prompt = `<div class="q-label">${retry ? "🔁 다시 · " : ""}이 단어의 뜻은?</div><div class="q-word">${esc(v.word)} <span class="bb-pos">${esc(v.pos || "")}</span></div><div class="row" style="justify-content:center">${sayBtn(v.word, "sm")}</div>`;
+        prompt = `${quizTop(`${retry ? "🔁 다시 · " : ""}이 단어의 뜻은?`, `맞힘 ${score}`)}<div class="q-word">${esc(v.word)} <span class="q-side">${v.pos ? `<span class="bb-pos">${esc(v.pos)}</span>` : ""}${sayBtn(v.word, "sm")}</span></div>`;
         body = `<div class="choices">${distractors(v, "ko").map((x) => `<button data-w="${esc(x.word)}">${esc(x.ko)}</button>`).join("")}</div>`;
       } else if (m === "en") {
-        prompt = `<div class="q-label">${retry ? "🔁 다시 · " : ""}이 뜻의 영어 단어는?</div><div class="q-word ko">${esc(v.ko)}</div>${v.pos ? `<div class="center small muted">${esc(v.pos)}</div>` : ""}`;
+        prompt = `${quizTop(`${retry ? "🔁 다시 · " : ""}이 뜻의 영어 단어는?`, `맞힘 ${score}`)}<div class="q-word ko">${esc(v.ko)}</div>${v.pos ? `<div class="center small muted">${esc(v.pos)}</div>` : ""}`;
         body = `<div class="choices en">${distractors(v, "word").map((x) => `<button data-w="${esc(x.word)}">${esc(x.word)}</button>`).join("")}</div>`;
       } else if (m === "blank") {
-        prompt = `<div class="q-label">${retry ? "🔁 다시 · " : ""}빈칸에 알맞은 단어는?</div><div class="q-sent">${esc(bl.text)}</div>${v.example_ko ? `<div class="center small muted" style="margin-top:6px">${esc(v.example_ko)}</div>` : ""}`;
+        prompt = `${quizTop(`${retry ? "🔁 다시 · " : ""}빈칸에 알맞은 단어는?`, `맞힘 ${score}`)}<div class="q-sent">${esc(bl.text)}</div>${v.example_ko ? `<div class="center small muted" style="margin-top:6px">${esc(v.example_ko)}</div>` : ""}`;
         body = `<div class="choices en">${distractors(v, "word").map((x) => `<button data-w="${esc(x.word)}">${esc(x.word)}</button>`).join("")}</div>`;
       } else {
         const hint = v.word.replace(/[A-Za-z]/g, (ch, idx) => (idx === 0 ? ch : "_")).split("").join(" ");
-        prompt = `<div class="q-label">${retry ? "🔁 다시 · " : ""}뜻에 맞는 단어를 써 보세요</div><div class="q-word ko">${esc(v.ko)}</div>${bl ? `<div class="q-sent small">${esc(bl.text)}</div>` : ""}<div class="center q-hint">${esc(hint)} <span class="small muted">(${v.word.length}글자)</span></div>`;
+        prompt = `${quizTop(`${retry ? "🔁 다시 · " : ""}뜻에 맞는 단어를 써 보세요`, `맞힘 ${score}`)}<div class="q-word ko">${esc(v.ko)}</div>${bl ? `<div class="q-sent small">${esc(bl.text)}</div>` : ""}<div class="center q-hint">${esc(hint)} <span class="small muted">(${v.word.length}글자)</span></div>`;
         body = `<div class="answer-box spell"><input id="sp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="영어로 입력" /><button class="send-btn" id="spGo">${ICON.send}</button></div><button class="link-btn" id="giveup" style="margin-top:10px">모르겠어요</button>`;
       }
-      focusBar(location.hash, "문제 고르기", (i / qs.length) * 100, `${i + 1}/${qs.length}`);
+      const nth = qs.slice(0, i + 1).filter((x) => !x.retry).length; // 다시 나온 문제는 세지 않아요
+      focusBar(location.hash, "문제 고르기", (nth - (retry ? 0 : 1)) / total * 100, `${nth} / ${total}`, "🧩 단어 문제");
       view.innerHTML = `<div class="quiz-card">${prompt}</div>${body}<div id="fb" class="fb" aria-live="polite"></div>`;
       const answer = (ok, picked) => {
         if (!retry) { if (ok) score++; else wrong.push(v); recordWord(v, ok); }
@@ -2378,9 +2405,8 @@
         $$(".choices button").forEach((b) => { b.disabled = true; if (b.dataset.w === v.word) b.classList.add("right"); else if (b.dataset.w === picked) b.classList.add("wrong"); });
         if ($("#sp")) { $("#sp").disabled = true; $("#spGo").disabled = true; $("#giveup").remove(); }
         $("#fb").innerHTML = `<div class="q-fb ${ok ? "ok" : "ng"}">
-          <div class="q-fb-t">${ok ? "정답이에요! 👏" : "아쉬워요 — 내 단어장에 담아 둘게요"}</div>
-          <div class="row" style="gap:8px"><b class="q-ans">${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span>${sayBtn(v.word, "sm")}</div>
-          <div style="font-weight:700">${esc(v.ko)}</div>
+          <div class="q-fb-t">${ok ? "정답이에요! 👏" : "아쉬워요 · 내 단어장에 담았어요"}</div>
+          <div class="row" style="gap:8px"><b class="q-ans">${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span>${sayBtn(v.word, "sm")}<span class="q-ko">${esc(v.ko)}</span></div>
           ${v.example ? `<div class="wr-ex">${esc(v.example)}</div>` : ""}${v.example_ko ? `<div class="wr-exko">${esc(v.example_ko)}</div>` : ""}
           ${ok ? `<button class="btn btn-block" id="nx" style="margin-top:12px">${i + 1 < qs.length ? "다음 문제" : "결과 보기"}</button>` : copyHtml(i + 1 >= qs.length)}</div>`;
         const next = () => { i++; show(); };
