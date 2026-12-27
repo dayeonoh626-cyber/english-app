@@ -97,6 +97,52 @@ window.Speech = (function () {
       return true;
     } catch (e) { return false; }
   }
+  /* ---------- 미리 녹음해 둔 목소리 (audio/, 앱에 들어 있는 단어·예문·글) ----------
+     기기 음성보다 자연스럽고, 음성 파일이라 아이폰 무음 스위치도 넘어요. 들은 파일은 기기에 남아서 인터넷 없이도 나와요 */
+  let recOn = true, recSet = null;
+  const recMem = new Map();
+  const hasRec = (t) => {
+    if (!window.voiceKey || !window.VOICE_HAVE) return false;
+    if (!recSet) recSet = new Set(VOICE_HAVE.match(/.{5}/g));
+    return recSet.has(voiceKey(t).slice(-5));
+  };
+  // 읽을 글을 녹음이 있는 문장들로 나눠요. 하나라도 없으면 null (목소리가 섞이지 않게)
+  function recParts(list) {
+    if (!recOn || accent !== "en-US") return null;
+    const out = [];
+    for (const t of list) {
+      if (hasRec(t)) { out.push(t); continue; }
+      const bits = t.split(/(?<=[.!?]["'”’)]*)\s+/);
+      for (let i = 0; i < bits.length; ) {
+        let n = 1; // "Dr. Lee"처럼 문장 중간에서 잘린 조각은 이어 붙여 봐요
+        while (n <= 5 && i + n <= bits.length && !hasRec(bits.slice(i, i + n).join(" "))) n++;
+        if (n > 5 || i + n > bits.length) return null;
+        out.push(bits.slice(i, i + n).join(" ")); i += n;
+      }
+    }
+    return out.length ? out : null;
+  }
+  async function recUrl(text) {
+    const k = voiceKey(text), path = `audio/${k.slice(-1)}/${k}.m4a`;
+    if (recMem.has(k)) return recMem.get(k);
+    let cache = null, blob = null;
+    try { cache = await caches.open("mongle-voice"); const hit = await cache.match(path); if (hit) blob = await hit.blob(); } catch (e) {}
+    if (!blob) {
+      const res = await fetch(path, window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(6000) } : {});
+      if (!res.ok) throw new Error("no recording " + res.status);
+      blob = new Blob([await res.arrayBuffer()], { type: "audio/mp4" });
+      try { if (cache) await cache.put(path, new Response(blob, { headers: { "Content-Type": "audio/mp4" } })); } catch (e) {}
+    }
+    const u = URL.createObjectURL(blob); recMem.set(k, u);
+    return u;
+  }
+  // 곧 들을 것을 미리 받아 둬요 (하나씩 천천히, 데이터 절약 모드에서는 안 해요)
+  let preRun = 0;
+  async function preload(list) {
+    if (navigator.connection && navigator.connection.saveData) return;
+    const my = ++preRun, parts = recParts(list.filter((t) => t && hasRec(clean(t))).map(clean)) || [];
+    for (const t of parts) { if (my !== preRun) return; try { await recUrl(t); } catch (e) { return; } }
+  }
   async function ttsUrl(text) {
     const key = accent + "|" + text;
     if (ttsMem.has(key)) return ttsMem.get(key);
@@ -115,10 +161,10 @@ window.Speech = (function () {
     const u = URL.createObjectURL(blob); ttsMem.set(key, u);
     return u;
   }
-  function speakFile(parts, my, opts, finish, fallback) {
+  function speakFile(parts, my, opts, finish, fallback, url = ttsUrl) {
     const el = voice();
     let i = 0;
-    const get = (k) => { const pr = ttsUrl(parts[k]); pr.catch(() => {}); return pr; };
+    const get = (k) => { const pr = url(parts[k]); pr.catch(() => {}); return pr; };
     let pending = get(0);
     const fail = (why, e) => {
       note(why + " " + ((e && (e.code || e.name || e.message)) || ""));
@@ -132,11 +178,11 @@ window.Speech = (function () {
       try { url = await pending; } catch (e) { return fail("tts FAILED", e); }
       if (my !== seq) return;
       if (i + 1 < parts.length) pending = get(i + 1);
-      el.onended = () => { i++; step(); };
+      el.onended = () => { i++; if (url === recUrl && i < parts.length) setTimeout(step, 220); else step(); }; // 녹음은 문장 사이를 조금 띄워요
       el.onerror = () => fail("file error", el.error);
       el.src = url; el.loop = false;
       try { el.playbackRate = opts.rate || rate; } catch (e) {}
-      try { await el.play(); note("file playing"); } catch (e) { fail("file play FAILED", e); }
+      try { await el.play(); el.dataset.unlocked = "1"; note("file playing"); } catch (e) { fail("file play FAILED", e); }
     };
     step();
   }
@@ -198,22 +244,26 @@ window.Speech = (function () {
     return out.length ? out : [t];
   }
   function speak(text, opts = {}) {
-    text = text && clean(text);
-    if (!synth || !text) return;
-    const busy = synth.speaking || synth.pending;
-    synth.cancel();
+    // text는 글 하나 또는 [단어, 예문]
+    const list = [].concat(text || []).map(clean).filter(Boolean), rec = recParts(list);
+    text = list.map((t, i) => (i + 1 < list.length && !/[.!?]$/.test(t) ? t + "." : t)).join(" ");
+    if (!text || (!synth && !rec)) return;
+    const busy = synth && (synth.speaking || synth.pending);
+    if (synth) synth.cancel();
+    if (voiceEl) { voiceEl.onended = voiceEl.onerror = null; try { voiceEl.pause(); } catch (e) {} }
     if (curBtn) curBtn.classList.remove("playing");
     const my = ++seq, ready = Promise.all([hold(), new Promise((r) => setTimeout(r, busy ? 90 : 0))]);
     if (opts.btn) { curBtn = opts.btn; curBtn.classList.add("playing"); }
     let done = false;
     const finish = () => { if (done) return; done = true; if (opts.btn) opts.btn.classList.remove("playing"); if (curBtn === opts.btn) curBtn = null; release(); opts.onend && opts.onend(); };
     const parts = chunks(text);
-    const file = useFile();
-    if (file) unlockVoice();
+    const file = !rec && useFile();
+    if (rec || file) unlockVoice();
     ready.then(async () => {
       const useIt = file && (!opts.auto || (await haveFiles(parts)));
       if (my !== seq) return; // 기다리는 사이에 멈추거나 다른 걸 읽기 시작했어요
       if (mode === "both") setSession("playback");
+      if (rec) return speakFile(rec, my, opts, finish, (rest) => (synth ? speakSynth(rest, my, opts, finish) : finish()), recUrl);
       if (useIt) return speakFile(parts, my, opts, finish, (rest) => speakSynth(rest, my, opts, finish));
       speakSynth(parts, my, opts, finish);
     });
@@ -260,6 +310,7 @@ window.Speech = (function () {
     setMode: (m) => (mode = m === "mix" ? "mix" : "both"), getMode: () => mode,
     voices: () => voices, quality, current: () => pick(),
     natural: () => { const v = pick(); return !!v && score(v) >= 45; }, _chunks: (t) => chunks(clean(t)),
+    preload, hasRec: (t) => !!recParts([].concat(t).map(clean)), setRecorded: (b) => (recOn = b),
     setRate: (r) => (rate = r), setVoice: (n) => (voiceName = n || ""),
     setAccent: (a) => (accent = a || "en-US"), getAccent: () => accent,
   };

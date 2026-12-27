@@ -3,7 +3,7 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 390, height: 844 } }), errs = []; p.setDefaultTimeout(8000);
   p.on("pageerror", (e) => errs.push(e.message));
-  await p.addInitScript(() => window.addEventListener("DOMContentLoaded", () => { AI.warm = () => {}; AI.generateLesson = () => Promise.reject(new Error("x")); window.__say = []; window.__stop = 0; Speech.speak = (t, o) => { __say.push([t, !!(o && o.auto)]); window.__end = o && o.onend; }; const st = Speech.stop; Speech.stop = () => { __stop++; st(); }; }));
+  await p.addInitScript(() => window.addEventListener("DOMContentLoaded", () => { AI.warm = () => {}; AI.generateLesson = () => Promise.reject(new Error("x")); window.__say = []; window.__stop = 0; Speech.speak = (t, o) => { __say.push([[].concat(t).join(". "), !!(o && o.auto)]); window.__end = o && o.onend; }; const st = Speech.stop; Speech.stop = () => { __stop++; st(); }; }));
   const S = () => p.evaluate(() => JSON.parse(localStorage["depth-english-v1"])), said = () => p.evaluate(() => __say), go = async (h) => { await p.evaluate((x) => (location.hash = x), h); await p.waitForTimeout(150); }, shot = async (n) => { assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "overflow " + n); if (OUT) await p.screenshot({ path: `${OUT}/say_${n}.png`, fullPage: true }); };
   // Vocab 문제: 답마다 읽고, 모든 보기에 뜻
   await p.goto(B + "#/vocab/quiz/art"); await p.locator("button.btn", { hasText: /시작/ }).first().click();

@@ -22,7 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
-  const APP_VERSION = "v29"; // sw.js CACHE 숫자와 같이 올려요
+  const APP_VERSION = "v30"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }
@@ -102,7 +102,7 @@
 
   if (!S.settings.autoSpeak2) { S.settings.autoSpeak = true; S.settings.autoSpeak2 = true; }
   if (!S.settings.snd2) { S.settings.soundMode = "both"; S.settings.snd2 = true; } // 기본: 무음 모드에서도 들리게
-  Speech.setRate(S.settings.rate); Speech.setVoice(S.settings.voice); Speech.setAccent(S.settings.accent); Speech.setMode(S.settings.soundMode);
+  Speech.setRate(S.settings.rate); Speech.setVoice(S.settings.voice); Speech.setAccent(S.settings.accent); Speech.setMode(S.settings.soundMode); Speech.setRecorded(S.settings.recorded !== false);
   if (Speech.isIOS || Speech.isApple) {
     const sb = $("#sndBtn"); sb.hidden = false; drawSndBtn();
     sb.onclick = () => {
@@ -135,7 +135,7 @@
 
   /* 답을 고르면 자동으로 읽기: all = 단어와 예문, word = 단어만, off = 끄기 (단어가 없는 문장 문제는 문장을 읽어요) */
   const quizSay = () => S.settings.quizSay || "all";
-  const wordSay = (w, ex, mode = quizSay()) => (mode === "word" || !ex ? w : `${w.replace(/[.…,\s]+$/, "")}. ${ex}`);
+  const wordSay = (w, ex, mode = quizSay()) => (mode === "word" || !ex ? w : [w, ex]);
   function sayAnswer(text) { if (quizSay() !== "off" && text) Speech.speak(text, { auto: 1 }); }
   // 답을 고른 뒤 보기마다 뜻을 붙여요 (오답 단어도 같이 익히게)
   function glossOpts(get) {
@@ -697,7 +697,7 @@
       const dt = `📖 단어 확인 ${at + 1}/${sets}`;
       frame(`📖 오늘의 단어 ${at + 1}/${sets}`, `${part.length}개씩 외우고 바로 확인해요. 틀린 단어는 맞힐 때까지 다시 나와요.`, `<button class="tog" id="lsPlay" style="margin-bottom:10px">▶ 이어 듣기</button><div class="word-list" id="lsW">${part.map((w) => wordRow(w)).join("")}</div>`, (() => { const d = drillSaved(L, day, dt); return d ? `🧩 이어서 확인하기 (${d.queue.length}개 남음)` : `🧩 이 ${part.length}개 확인하기`; })());
       $("#lsNext").parentNode.insertAdjacentHTML("afterend", `<button class="link-btn" id="lsSkip" style="display:block;margin:4px auto 0">확인 없이 넘어가기</button>`);
-      bindWordRows($("#lsW"), part); bindPlayAll($("#lsPlay"), part, $("#lsW"));
+      bindWordRows($("#lsW"), part); bindPlayAll($("#lsPlay"), part, $("#lsW")); Speech.preload(part.flatMap((w) => [w.word, w.example]));
       $("#lsSkip").onclick = () => { part.forEach((w) => { if (!S.srs[norm(w.word)]) trackWord(w, L.cat); }); go(); };
       const label = last ? after : `다음 단어 ${at + 2}/${sets}`;
       $("#lsNext").onclick = () => { window.scrollTo(0, 0); checking = true; drill(L, day, frame, shuffle(part).map((word) => ({ word })), { title: dt, label, onEnd: go }); };
@@ -2368,7 +2368,7 @@
       if ((m === "blank" || m === "spell") && !bl && m === "blank") m = "ko";
       return { v, m, bl };
     });
-    shuffleInPlace(qs);
+    shuffleInPlace(qs); Speech.preload(qs.flatMap((q) => [q.v.word, q.v.example]));
     let i = 0, score = 0;
     const wrong = [], total = qs.length; // 틀린 문제는 뒤에 다시 끼워 넣어요 (점수는 첫 답만)
     function distractors(v, key) {
@@ -2859,7 +2859,9 @@
       <div class="card stack">
         <div class="field"><label>발음</label><div class="pill-group" id="acc">${[["en-US", "🇺🇸 미국"], ["en-GB", "🇬🇧 영국"], ["en-AU", "🇦🇺 호주"]].map(([k, l]) => `<button data-a="${k}" class="${k === st.accent ? "on" : ""}">${l}</button>`).join("")}</div></div>
         <div class="field"><label>읽기 속도 <span class="muted" id="rv">${st.rate.toFixed(2)}x</span></label><input type="range" id="rate" min="0.6" max="1.3" step="0.05" value="${st.rate}" /></div>
-        <div class="field"><label>목소리</label><div class="row"><select class="input" id="voice"></select><button class="speak-btn" id="test">${ICON.speaker}</button></div></div>
+        <div class="field"><label>읽는 목소리</label><div class="pill-group" id="recSel">${[[1, "🎙️ 녹음 목소리"], [0, "📱 기기 목소리"]].map(([k, l]) => `<button data-r="${k}" class="${(st.recorded !== false) === !!k ? "on" : ""}">${l}</button>`).join("")}</div>
+          <p class="small muted" style="margin:6px 2px 0">녹음은 앱에 있는 단어·예문·글에 있어요(미국 발음). AI가 새로 쓴 문장과 영국·호주 발음은 기기 목소리로 읽어요.</p></div>
+        <div class="field"><label>기기 목소리 고르기</label><div class="row"><select class="input" id="voice"></select><button class="speak-btn" id="test">${ICON.speaker}</button></div></div>
         <label class="row" style="font-weight:700;cursor:pointer"><input type="checkbox" id="auto" ${st.autoSpeak ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--ink)" /> AI 채팅 답변 자동으로 읽기</label>
         <div class="field"><label>문제를 풀면 읽어 주기</label><div class="pill-group" id="qSay">${[["all", "단어 + 예문"], ["word", "단어만"], ["off", "끄기"]].map(([k, l]) => `<button data-q="${k}" class="${quizSay() === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
         ${Speech.isApple ? `<details class="hint-box"><summary>🍎 더 자연스러운 애플 목소리 받기 (무료)</summary><div class="small">아이폰: <b>설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 영어</b>에서 <b>Ava · Zoe · Evan · Nathan</b> 중 하나의 <b>(고품질)</b> 또는 <b>(프리미엄)</b>을 내려받으세요. 맥: 시스템 설정 → 손쉬운 사용 → 읽기 및 말하기 → 시스템 음성 → 음성 관리. 받은 뒤 앱을 다시 열면 '자동'이 그 목소리를 골라요.</div></details>` : ""}
@@ -2897,6 +2899,7 @@
       <p class="center small muted" style="margin-top:20px">Mongle ${APP_VERSION} · 로그인하면 기록이 기기끼리 자동으로 맞춰져요.</p>`;
     bindAccount();
     $$("#acc button").forEach((b) => (b.onclick = () => { st.accent = b.dataset.a; st.voice = ""; Speech.setAccent(st.accent); Speech.setVoice(""); save(); route(); }));
+    $$("#recSel button").forEach((b) => (b.onclick = () => { st.recorded = b.dataset.r === "1"; Speech.setRecorded(st.recorded); save(); $$("#recSel button").forEach((x) => x.classList.toggle("on", x === b)); Speech.speak("Not only does the policy fail to reduce costs, but it also erodes public trust."); }));
     $("#rate").oninput = (e) => { st.rate = +e.target.value; $("#rv").textContent = st.rate.toFixed(2) + "x"; Speech.setRate(st.rate); save(); };
     const fill = () => {
       const vs = Speech.voices().filter((v) => v.lang.replace("_", "-").startsWith(st.accent));

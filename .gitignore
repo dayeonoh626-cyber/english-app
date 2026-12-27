@@ -6,3 +6,4 @@ shots*/
 ipad/
 *.log
 .claude/settings.local.json
+*.tmp.m4a

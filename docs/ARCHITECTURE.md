@@ -38,6 +38,13 @@
   - Sync UI appears only in Settings.
 - `Sync` exports: init, onChange, user, verified, signUp, signIn, signOut, resendVerification, resetPassword, refresh, push, pull, watch, stopWatch, merge.
 
+## Recorded voice (`audio/`, `tools/voice/`)
+- `audio/<last key char>/<key>.m4a` (AAC 32 kbps mono). `voiceKey(text)` turns text into the file name; `js/data/voice.js` (generated) holds that function and `VOICE_HAVE`, the last 5 characters of every key.
+- `Speech.speak(text | [word, example])` uses recordings only when every part has one (`recParts`), otherwise the older path (device voice, or Gemini files on iPhone). A failed download falls back to the device voice. Heard clips stay in the `mongle-voice` cache, which survives version bumps; the service worker ignores `/audio/`. `Speech.preload` fetches the next words quietly.
+- Settings: `settings.recorded` (default on), US accent only.
+- **After adding or changing built-in English**: `node tools/voice/list.js > list.jsonl`, `python tools/voice/make.py list.jsonl audio <model dir>` (skips existing files), `python tools/voice/check.py list.jsonl audio 200`, `node tools/voice/index.js`. Without this, new text is simply read by the device voice.
+- Setup used: Python 3.12, `pip install onnxruntime spacy num2words espeakng-loader phonemizer-fork addict regex huggingface_hub faster-whisper`, `pip install --no-deps misaki`, spaCy `en_core_web_sm`; from Hugging Face `onnx-community/Kokoro-82M-v1.0-ONNX` the files `onnx/model.onnx`, `tokenizer.json`, `voices/af_heart.bin` (set `HF_HUB_DISABLE_XET=1`). Kokoro is Apache 2.0. About 2 files per second on 4 cores.
+
 ## Speech (`js/speech.js`)
 - Modes (Settings › 소리, Apple devices only):
   - `both` (default): while speaking, set `navigator.audioSession.type = "playback"` and loop a silent WAV so it sounds even with the silent switch on. Release 600 ms after speech ends (reschedule while still speaking) back to `ambient`, so YouTube can resume.
