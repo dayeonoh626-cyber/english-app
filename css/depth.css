@@ -298,7 +298,7 @@
 @media (hover: hover) { .choices button:hover:not([disabled]) { border-color: var(--ink); } }
 .choices button.right { border-color: var(--mint); background: var(--mint-soft); color: var(--mint-tx); }
 .choices button.wrong { border-color: var(--berry); background: var(--berry-soft); color: var(--berry); }
-.choices button[disabled]:not(.right):not(.wrong) { opacity: .55; }
+.choices button[disabled]:not(.right):not(.wrong) { color: var(--ink-2); background: var(--bg-soft); }
 .answer-box.spell input { flex: 1; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; font-size: 18px; font-family: var(--read); }
 .q-fb { margin-top: 14px; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; animation: fadeUp .25s var(--ease); }
 .q-fb.ok { background: var(--mint-soft); }
@@ -588,3 +588,9 @@ body { word-break: keep-all; overflow-wrap: break-word; } /* 한글이 단어 �
 .msg .who { color: var(--accent-tx); }
 .seg4 { grid-template-columns: repeat(4, 1fr); }
 .seg4 a { font-size: 13px; padding: 9px 2px; white-space: nowrap; }
+.wr.now { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.opt-ko { margin-left: 8px; font-family: inherit; font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
+.answer-box.copy { margin-top: 10px; }
+.answer-box.copy input { background: var(--card); padding: 11px 14px; font-size: 17px; }
+.answer-box.copy input.bad { border-color: var(--berry); }
+.answer-box.copy input.good { border-color: var(--mint); background: var(--mint-soft); color: var(--mint-tx); }

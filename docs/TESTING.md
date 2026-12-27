@@ -28,6 +28,8 @@ Each script injects a `MOCK` that replaces `AI.*` (AI cannot run on localhost be
 
 `node tools/tests/test_short.js [out/]` covers the 30-minute lesson, the lesson discussion and the Writing menu.
 
+`node tools/tests/test_say.js [out/]` covers reading answers aloud, option meanings, copying a missed answer and playing a word set.
+
 `node tools/tests/check_banks.js` checks the collocation and grammar data; `node tools/tests/test_mix.js [out/]` covers both in the app.
 
 `node tools/tests/test_theme.js [out/]` covers text contrast on all screens (also when the device is in dark mode) and saved-sentence review.

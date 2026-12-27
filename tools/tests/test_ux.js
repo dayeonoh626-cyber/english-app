@@ -24,7 +24,7 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   for (let i = 0; i < 4; i++) {
     await p.keyboard.press("2"); await p.waitForSelector("#nx");
     const y = await p.evaluate(() => document.querySelector("#nx").getBoundingClientRect().bottom); assert(y <= 760, "next button visible " + y);
-    if (i < 3) await p.keyboard.press("Enter"); await p.waitForTimeout(60);
+    if (i < 3) { if (await p.locator("#cpIn").count()) await p.click("#nx"); else await p.keyboard.press("Enter"); } await p.waitForTimeout(60);
   }
   const before = await p.evaluate(() => JSON.parse(localStorage["mongle-drill"]));
   // 풀다 나갔다가(새로고침까지) 이어서 풀기: 남은 문제·점수가 그대로

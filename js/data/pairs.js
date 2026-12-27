@@ -79,24 +79,24 @@ bear in mind|mind|brain,head,thought|~을 명심하다|Please bear in mind that 
 widely accepted|widely|strongly,broad,thickly|널리 받아들여지는|It is widely accepted that sleep supports memory.|잠이 기억을 돕는다는 것은 널리 받아들여진다.
 deeply rooted|deeply|heavily,highly,strictly|뿌리 깊은|The custom is deeply rooted in village life.|그 관습은 마을 생활에 깊이 뿌리내려 있다.
 highly unlikely|highly|strongly,tall,heavily|가능성이 매우 낮은|A full recovery is highly unlikely this year.|올해 완전한 회복은 가능성이 매우 낮다.
-heavily dependent|heavily|widely,weightily,loudly|크게 의존하는|The island is heavily dependent on tourism.|그 섬은 관광에 크게 의존한다.
+heavily dependent|heavily|widely,tightly,loudly|크게 의존하는|The island is heavily dependent on tourism.|그 섬은 관광에 크게 의존한다.
 closely linked|closely|nearly,shortly,narrow|밀접하게 연결된|Housing and health are closely linked.|주거와 건강은 밀접하게 연결되어 있다.
 bitterly divided|bitterly|sourly,sweetly,sharpen|극심하게 갈라진|Residents remain bitterly divided over the bridge.|주민들은 그 다리를 두고 여전히 극심하게 갈라져 있다.
 strictly speaking|strictly|hardly,tightly,firmly|엄밀히 말하면|Strictly speaking, a tomato is a fruit.|엄밀히 말하면 토마토는 과일이다.
-vitally important|vitally|lively,livingly,alive|대단히 중요한|Clean water is vitally important after a flood.|홍수 뒤에는 깨끗한 물이 대단히 중요하다.
-painfully aware|painfully|hurtfully,sickly,woundedly|뼈저리게 아는|Teachers are painfully aware of the shortage.|교사들은 그 부족을 뼈저리게 알고 있다.
-fundamentally flawed|fundamentally|bottomly,groundedly,seriousness|근본적으로 결함이 있는|The method is fundamentally flawed.|그 방법은 근본적으로 결함이 있다.
-readily available|readily|quick,already,soonly|쉽게 구할 수 있는|Good data are not readily available in small towns.|작은 마을에서는 좋은 자료를 쉽게 구할 수 없다.
-mutually exclusive|mutually|together,both,sharedly|양립할 수 없는|Profit and care are not mutually exclusive.|이윤과 배려는 양립할 수 없는 것이 아니다.
-inextricably linked|inextricably|unbreaking,inexplicably,untying|떼려야 뗄 수 없는|Food and identity are inextricably linked.|음식과 정체성은 떼려야 뗄 수 없다.
+vitally important|vitally|lively,alive,vividly|대단히 중요한|Clean water is vitally important after a flood.|홍수 뒤에는 깨끗한 물이 대단히 중요하다.
+painfully aware|painfully|hurtfully,sickly,cruelly|뼈저리게 아는|Teachers are painfully aware of the shortage.|교사들은 그 부족을 뼈저리게 알고 있다.
+fundamentally flawed|fundamentally|politely,narrowly,hastily|근본적으로 결함이 있는|The method is fundamentally flawed.|그 방법은 근본적으로 결함이 있다.
+readily available|readily|quick,already,shortly|쉽게 구할 수 있는|Good data are not readily available in small towns.|작은 마을에서는 좋은 자료를 쉽게 구할 수 없다.
+mutually exclusive|mutually|together,both,jointly|양립할 수 없는|Profit and care are not mutually exclusive.|이윤과 배려는 양립할 수 없는 것이 아니다.
+inextricably linked|inextricably|inexplicably,impatiently,untying|떼려야 뗄 수 없는|Food and identity are inextricably linked.|음식과 정체성은 떼려야 뗄 수 없다.
 compelling evidence|compelling|pushing,forcing,heavy|설득력 있는 증거|There is compelling evidence that trees cool cities.|나무가 도시를 식힌다는 설득력 있는 증거가 있다.
 conflicting evidence|conflicting|fighting,crashing,battling|엇갈리는 증거|We have conflicting evidence on homework.|숙제에 대해서는 엇갈리는 증거가 있다.
 mounting pressure|mounting|climbing,mountain,hiking|커지는 압박|The minister resigned under mounting pressure.|장관은 커지는 압박 속에 사임했다.
-widespread criticism|widespread|broad-wide,wide-open,widened|광범위한 비판|The logo drew widespread criticism.|그 로고는 광범위한 비판을 받았다.
+widespread criticism|widespread|spacious,wide-open,widened|광범위한 비판|The logo drew widespread criticism.|그 로고는 광범위한 비판을 받았다.
 stark contrast|stark|steep,dark,stiff|뚜렷한 대조|The two streets stand in stark contrast.|두 거리는 뚜렷한 대조를 이룬다.
 inherent risk|inherent|inherited,inside,coherent|내재된 위험|There is an inherent risk in any new treatment.|모든 새로운 치료에는 내재된 위험이 있다.
 tangible benefits|tangible|touching,tangled,handy|실질적인 이익|Residents want tangible benefits, not slogans.|주민들은 구호가 아니라 실질적인 이익을 원한다.
-unintended consequences|unintended|unmeaning,unwilling,unattended|의도치 않은 결과|Good laws can have unintended consequences.|좋은 법도 의도치 않은 결과를 낳을 수 있다.
+unintended consequences|unintended|unfriendly,unwilling,unattended|의도치 않은 결과|Good laws can have unintended consequences.|좋은 법도 의도치 않은 결과를 낳을 수 있다.
 far-reaching implications|far-reaching|far-fetched,long-lost,wide-eyed|광범위한 영향|The ruling has far-reaching implications for artists.|그 판결은 예술가들에게 광범위한 영향을 미친다.
 vested interest|vested|dressed,clothed,wasted|기득권, 이해관계|The industry has a vested interest in confusion.|그 업계는 혼란에 이해관계가 있다.
 common ground|ground|land,floor,earth|공통점, 합의점|The two sides found common ground on wages.|양측은 임금에서 합의점을 찾았다.
@@ -105,7 +105,7 @@ driving force|driving|riding,running,steering|원동력|Curiosity was the drivin
 turning point|turning|changing,moving,twisting|전환점|The strike was a turning point for the union.|그 파업은 노조의 전환점이었다.
 vicious cycle|vicious|evil,bad-tempered,wicked|악순환|Debt and stress form a vicious cycle.|빚과 스트레스는 악순환을 이룬다.
 rule of thumb|thumb|finger,hand,toe|경험에서 나온 대략의 법칙|As a rule of thumb, cut every draft by a tenth.|대략의 법칙으로, 모든 초고를 10분의 1 줄여라.
-grey area|grey|black,brown,foggy-white|애매한 영역|Fan art sits in a legal grey area.|팬 아트는 법적으로 애매한 영역에 있다.
+grey area|grey|black,brown,yellow|애매한 영역|Fan art sits in a legal grey area.|팬 아트는 법적으로 애매한 영역에 있다.
 double standard|double|two,twice,pair|이중 잣대|Punishing only one of them is a double standard.|그중 한 명만 벌하는 것은 이중 잣대다.
 burden of proof|burden|weight,baggage,luggage|입증 책임|The burden of proof lies with the accuser.|입증 책임은 고발하는 쪽에 있다.
 sense of belonging|belonging|owning,including,belongings|소속감|Clubs give newcomers a sense of belonging.|동아리는 새로 온 사람에게 소속감을 준다.
@@ -152,3 +152,496 @@ raise awareness of|raise|rise,arise,grow|~에 대한 인식을 높이다|Posters
 hold accountable|accountable|countable,account,counted|책임을 묻다|Voters can hold accountable those who mislead them.|유권자는 자신을 속인 이들에게 책임을 물을 수 있다.
 with regard to|regard|look,relate,regarding|~에 관하여|With regard to funding, nothing is settled.|자금에 관해서는 아무것도 정해지지 않았다.
 `.trim().split("\n").map((l) => { const [word, gap, wrong, ko, example, example_ko] = l.split("|"); return { word, gap, wrong: wrong.split(","), pos: "phr.", ko, example, example_ko }; });
+/* 짝꿍 문제 보기의 뜻 (답을 고른 뒤 보기 옆에 보여 줘요) */
+window.PAIR_KO = Object.fromEntries(`abandon 버리다
+abstain 삼가다, 기권하다
+accent 억양
+accident 사고
+account 고려, 계좌
+accountable 책임이 있는
+accounting 회계
+ache 아프다
+act 행동하다
+adapt 적응하다
+address 다루다
+adept 능숙한
+adhere 고수하다
+adopt 택하다
+affect 영향을 미치다
+alive 살아 있는
+allocate 배분하다
+already 이미
+amass 모으다
+amaze 놀라게 하다
+answer 대답하다
+argue 주장하다
+arise 생기다
+arrive 도착하다
+avoid 피하다
+awake 깨어 있는
+bad-tempered 성질이 나쁜
+baggage 짐
+bark 짖다
+base 기반
+battle 싸우다
+battling 싸우는
+beach 해변
+bear 지다, 견디다
+beat 때리다, 이기다
+belonging 소속
+belongings 소지품
+birth 탄생
+bitterly 극심하게
+black 검은
+board 탑승하다
+body 축적된 양, 몸
+both 둘 다
+brain 뇌
+brake 제동을 걸다
+branch 나뭇가지
+breach 위반하다
+break 끊다, 깨다
+breathe 숨 쉬다
+bridge 메우다, 다리
+bright 밝은
+broad 넓은
+brown 갈색의
+build 짓다
+bullet 총알
+burden 부담, 책임
+buy 사다
+calculation 계산
+calm 진정시키다
+case 주장, 경우
+catch 잡다
+cater 맞춰 주다
+cease 멈추다
+challenge 이의를 제기하다
+changing 변하는
+chase 쫓다
+climb 오르다
+climbing 오르는
+closely 밀접하게
+clothed 옷을 입은
+clothes 옷
+cohere 일관되다
+coherent 일관성 있는
+collapse 무너지다
+collate 자료를 대조해 모으다
+command 받다, 명령하다
+commend 칭찬하다
+comment 논평하다
+compelling 설득력 있는
+compose 구성하다
+conduct 수행하다
+conflicting 상충하는
+connection 연결
+contain 담고 있다
+convey 전달하다
+convoy 호송대
+corner 모퉁이
+costume 의상
+count 세다
+countable 셀 수 있는
+counted 세어진
+crack 금이 가다
+crash 충돌하다
+crashing 충돌하는
+crop 농작물
+cruelly 잔인하게
+cup 컵
+curb 억제하다
+currant 건포도의 일종
+curve 곡선
+dark 어두운
+deeply 깊이
+defeat 패배시키다
+define 정의하다
+defy 거스르다, 뛰어넘다
+deify 신처럼 받들다
+depart 떠나다
+desert 저버리다, 사막
+deserve 받을 만하다
+disappear 사라지다
+disobey 거역하다
+dispel 떨쳐 버리다
+distances 거리
+do 하다
+dock 부두
+donate 기부하다
+door 문
+double 이중의
+doubtful 의심스러운
+draw 긋다, 끌어내다
+dressed 옷을 입은
+drive 운전하다
+driving 이끄는
+ear 귀
+earn 벌다
+earth 흙, 지구
+ease 완화하다
+easy 쉬운
+effort 노력
+elect 선출하다
+elicit 끌어내다
+embargo 금수 조치
+embark 착수하다
+emphasis 강조
+ends 끝, 목적
+enforce 집행하다
+erase 지우다
+event 행사
+evil 사악한
+evoke 불러일으키다
+exercise 기하다, 발휘하다
+exert 행사하다
+exit 나가다
+expel 쫓아내다
+expense 희생, 비용
+expensive 비싼
+expose 노출하다
+eye 눈
+face 직면하다
+far-fetched 억지스러운
+far-reaching 광범위한
+feel 느끼다
+field 들판, 분야
+fight 싸우다
+fighting 싸우는
+file 제기하다
+fill 채우다
+finger 손가락
+firmly 단호하게
+flash 번쩍이다
+flesh 살
+floor 바닥
+force 강요하다
+forcing 강요하는
+forever 영원히
+forge 맺다, 구축하다
+foster 기르다
+front 앞
+fulfil 다하다
+full 가득 찬
+fundamentally 근본적으로
+gain 얻다
+gaming 게임하는
+garden 정원
+gardener 정원사
+garner 모으다
+garnish 고명을 얹다
+gift 선물
+glue 접착제로 붙이다
+go 가다
+grand 웅장한
+grant 주다, 허락하다
+grey 회색의, 애매한
+grip 꽉 쥐다
+ground 기반, 땅
+grow 자라다
+guide 안내하다
+guise 가장, 겉모습
+gym 체육관
+hammer 망치질하다
+hand 손
+handy 편리한
+hang 걸다
+happening 사건
+harbour 품다, 항구
+hardly 거의 ~않다
+hastily 성급하게
+head 머리, 향하다
+heap 더미
+heat 열
+heavily 크게, 심하게
+heavy 무거운
+heed 귀 기울이다
+heighten 높이다
+high 높은
+highlight 강조하다
+highly 매우
+hiking 등산
+hill 언덕
+hinge 달려 있다
+hold 지니다, 잡다
+hunt 사냥하다
+hurt 다치게 하다
+hurtfully 상처 주게
+illicit 불법의
+imitate 모방하다
+impact 영향
+impatiently 조바심 내며
+implement 시행하다
+importance 중요성
+impose 가하다, 부과하다
+including ~을 포함하여
+income 소득
+incur 초래하다
+inexplicably 설명할 수 없게
+inextricably 떼려야 뗄 수 없게
+influencing 영향을 주는
+inhere 본래부터 있다
+inherent 내재된
+inherited 물려받은
+inside 안쪽의
+insist 고집하다
+invoice 청구서
+issue 문제, 쟁점
+jointly 공동으로
+jump 뛰다
+kick 차다
+kill 죽이다
+knock 두드리다
+lamp 등
+land 땅
+launch 시작하다
+lay 놓다, 마련하다
+leaf 잎
+leave 남기다
+lengths 길이, 정도
+let ~하게 두다
+level 수준
+levy 부과하다
+lie 눕다, 거짓말하다
+lift 풀다, 들어 올리다
+light 빛
+line 줄, 흐름
+live 살다
+lively 활기찬
+locate 위치를 찾다
+long-lost 오래전에 잃은
+longs 갈망하다(long의 3인칭)
+look 보다
+lose 잃다
+loudly 시끄럽게
+low 낮은
+luggage 짐
+lunch 점심
+make 만들다
+mass 덩어리
+matter 문제
+meet 충족하다
+melt 녹다
+migrate 이주하다
+mind 마음
+mitigate 줄이다, 완화하다
+mountain 산
+mounting 커지는
+moving 움직이는
+muffler 소음기
+mutually 서로
+narrow 좁은
+narrowly 아슬아슬하게
+nearly 거의
+need 필요하다
+observe 관찰하다
+occur 일어나다
+offer 내놓다
+operate 운영하다
+oppose 반대하다
+order 명령하다
+overcome 극복하다
+overflow 넘치다
+overtake 추월하다
+owning 소유하는
+pace 속도
+pain 고통
+painfully 뼈저리게
+paint 칠하다
+pair 한 쌍
+parent 부모
+path 길
+pay 기울이다, 지불하다
+payment 지불
+perpetrate 저지르다
+perpetuate 굳히다, 영속시키다
+persist 계속되다
+persuade 설득하다
+pile 쌓다
+play 하다, 놀다
+player 선수
+playing 경기하는
+points 요점
+politely 정중하게
+port 항구
+pose 가하다, 제기하다
+pour 붓다
+power 힘
+practise 연습하다
+preserve 보존하다
+press 누르다
+prevailing 지배적인
+prevented 막힌
+price 가격
+problem 문제
+provide 제공하다
+pull 당기다
+pursue 추구하다
+push 밀다
+pushing 미는
+put 놓다
+quell 가라앉히다
+question 의문
+quick 빠른
+quit 그만두다
+race 경주
+raise 제기하다, 높이다
+reach 이르다
+readily 쉽게
+reap 거두다
+recur 되풀이되다
+refrain 삼가다
+regard 관련, 관심
+regarding ~에 관하여
+reinforce 강화하다
+relate 관련시키다
+relocation 이전
+reply 대답하다
+reserve 예약하다
+restrain 억누르다
+riding 타는
+rip 찢다
+ripe 익은
+rise 오르다
+road 길
+root 뿌리
+rope 밧줄
+row 줄, 열
+run 감수하다, 달리다
+running 달리는
+satisfy 만족시키다
+say 말하다
+scale 저울, 규모
+see 보다
+seat 좌석
+seize 잡다
+sell 팔다
+serve 제공하다
+set 세우다, 정하다
+settle 해결하다
+sharpen 날카롭게 하다
+shed 비추다, 흘리다
+shield 보호하다
+shoot 쏘다
+short 부족한, 짧은
+shorten 짧게 하다
+shortly 곧
+sickly 병약한
+side 옆
+sight 시야
+sink 가라앉다
+sit 앉다
+size 크기
+skin 피부
+sleep 자다
+slope 비탈
+small 작은
+snuffle 코를 훌쩍이다
+soft 부드러운
+sourly 시큰둥하게
+spacious 널찍한
+spark 촉발하다
+speak 말하다
+spell 철자를 쓰다
+spend 쓰다
+spike 급등하다
+spill 쏟다
+sport 스포츠
+sporting 스포츠의
+stain 얼룩지게 하다
+stand 견디다, 서다
+stark 뚜렷한
+stay 머물다
+steep 가파른
+steering 조종하는
+stem 비롯되다
+step 걸음
+stiff 뻣뻣한
+stifle 억누르다
+stop 멈추다
+strictly 엄밀히
+strike 이루다, 치다
+string 끈
+strongly 강하게
+succumb 굴복하다
+suffer 겪다
+sun 태양
+supply 공급하다
+sustain 지속하다
+sweetly 상냥하게
+tackle 다루다, 나서다
+take 가져가다, 취하다
+talk 이야기하다
+tall 키가 큰
+tangible 실질적인
+tangle 엉키게 하다
+tangled 엉킨
+tax 세금
+tear 찢다
+tell 말하다
+terms 조건, 관계
+thickly 두껍게
+thought 생각
+throw 던지다
+thumb 엄지
+tickle 간지럽히다
+tightly 단단히
+toe 발가락
+together 함께
+toll 피해, 대가
+tool 도구
+touch 만지다
+touching 감동적인
+train 훈련하다
+travelling 이동하는
+trick 속임수
+trigger 일으키다
+trouble 곤란
+tunnel 터널
+turning 전환의
+twice 두 번
+twisting 비트는
+two 둘
+unattended 방치된
+under 아래에
+underestimate 과소평가하다
+underline 밑줄 치다, 강조하다
+undermine 훼손하다
+unfriendly 불친절한
+unintended 의도치 않은
+untying 묶은 것을 푸는
+unwilling 꺼리는
+verge 직전, 가장자리
+vested 이미 가진, 기득의
+vicious 악순환의, 잔인한
+violate 위반하다
+violent 폭력적인
+vitally 대단히
+vividly 생생하게
+voice 말로 나타내다
+wait 기다리다
+waive 면제하다, 포기하다
+wake 여파, 자취
+walk 걷다
+warrant ~할 가치가 있다
+warranty 품질 보증서
+wasted 낭비된
+watch 보다
+wave 흔들다
+wear 입다
+weigh 저울질하다
+weight 무게
+wicked 사악한
+wide-eyed 눈이 휘둥그레진
+wide-open 활짝 열린
+widely 널리
+widened 넓어진
+widespread 광범위한
+widths 너비
+win 이기다
+winning 이기는
+words 단어, 말
+worth 가치가 있는
+write 쓰다
+yellow 노란
+yield 내다, 산출하다`.split("\n").map((l) => { const i = l.indexOf(" "); return [l.slice(0, i), l.slice(i + 1)]; }));

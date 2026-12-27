@@ -22,7 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
-  const APP_VERSION = "v27"; // sw.js CACHE 숫자와 같이 올려요
+  const APP_VERSION = "v28"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }
@@ -133,6 +133,48 @@
     toastT = setTimeout(() => t.classList.remove("show"), 2600);
   }
 
+  /* 답을 고르면 자동으로 읽기: all = 단어와 예문, word = 단어만, off = 끄기 (단어가 없는 문장 문제는 문장을 읽어요) */
+  const quizSay = () => S.settings.quizSay || "all";
+  const wordSay = (w, ex, mode = quizSay()) => (mode === "word" || !ex ? w : `${w.replace(/[.…,\s]+$/, "")}. ${ex}`);
+  function sayAnswer(text) { if (quizSay() !== "off" && text) Speech.speak(text, { auto: 1 }); }
+  // 답을 고른 뒤 보기마다 뜻을 붙여요 (오답 단어도 같이 익히게)
+  function glossOpts(get) {
+    $$(".choices button").forEach((b) => { const t = get(b); if (t) b.insertAdjacentHTML("beforeend", `<span class="opt-ko">${esc(t)}</span>`); });
+  }
+  /* 틀린 문제: 정답을 보고 한 번 써야 다음으로 (쓰기 싫으면 '안 쓰고 넘어가기') */
+  const copyHtml = (last) => `<div class="answer-box spell copy"><input id="cpIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="정답 따라 쓰기" placeholder="정답을 한 번 써 보세요" /><button class="send-btn" id="cpGo" aria-label="확인">${ICON.send}</button></div><button class="link-btn" id="nx">${last ? "안 쓰고 결과 보기" : "안 쓰고 넘어가기"}</button>`;
+  function bindCopy(want, next, typed) {
+    const inp = $("#cpIn"), c = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const go = () => {
+      if (!inp.value.trim()) return inp.focus();
+      if (c(inp.value) !== c(want)) { inp.classList.add("bad"); return toast("조금 달라요. 위의 정답을 보고 고쳐 보세요"); }
+      inp.classList.remove("bad"); inp.classList.add("good"); inp.disabled = $("#cpGo").disabled = true;
+      setTimeout(() => { if (inp.isConnected) next(); }, 450);
+    };
+    $("#cpGo").onclick = go;
+    inp.oninput = () => inp.classList.remove("bad");
+    inp.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); go(); } };
+    // 고르기 문제에서는 폰 키보드가 보기 뜻을 가리지 않게 자동으로 열지 않아요
+    if (typed || matchMedia("(hover: hover) and (pointer: fine)").matches) inp.focus({ preventScroll: !typed });
+  }
+  /* 이어 듣기: 단어와 예문을 차례로 읽어요. 다른 듣기 버튼을 누르면 멈춰요 */
+  function bindPlayAll(btn, list, root) {
+    let run = 0, on = false; const label = btn.textContent;
+    const clear = () => $$(".wr.now", root).forEach((x) => x.classList.remove("now"));
+    const stop = (quiet) => { if (!on) return; on = false; run++; if (!quiet) Speech.stop(); btn.textContent = label; btn.classList.remove("on"); clear(); };
+    const step = (i, my) => {
+      if (my !== run) return;
+      if (i >= list.length) return stop(true);
+      clear();
+      const row = $$(".wr", root).find((x) => x.dataset.k === list[i].word.toLowerCase());
+      if (row) { row.classList.add("now"); row.scrollIntoView({ block: "center", behavior: "smooth" }); }
+      btn.textContent = `■ 멈추기 ${i + 1}/${list.length}`;
+      Speech.speak(wordSay(list[i].word, list[i].example, "all"), { auto: 1, onend: () => setTimeout(() => step(i + 1, my), 700) });
+    };
+    btn.onclick = () => { if (on) return stop(); on = true; btn.classList.add("on"); step(0, ++run); };
+    root.addEventListener("click", (e) => { if (e.target.closest("[data-say]")) stop(true); });
+    onCleanup(() => stop());
+  }
   // [data-say] 버튼 = 영어로 읽기
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-say]");
@@ -631,9 +673,9 @@
         if (last) next(); else route();
       };
       const dt = `📖 단어 확인 ${at + 1}/${sets}`;
-      frame(`📖 오늘의 단어 ${at + 1}/${sets}`, `${part.length}개씩 외우고 바로 확인해요. 틀린 단어는 맞힐 때까지 다시 나와요.`, `<div class="word-list" id="lsW">${part.map((w) => wordRow(w)).join("")}</div>`, (() => { const d = drillSaved(L, day, dt); return d ? `🧩 이어서 확인하기 (${d.queue.length}개 남음)` : `🧩 이 ${part.length}개 확인하기`; })());
+      frame(`📖 오늘의 단어 ${at + 1}/${sets}`, `${part.length}개씩 외우고 바로 확인해요. 틀린 단어는 맞힐 때까지 다시 나와요.`, `<button class="tog" id="lsPlay" style="margin-bottom:10px">▶ 이어 듣기</button><div class="word-list" id="lsW">${part.map((w) => wordRow(w)).join("")}</div>`, (() => { const d = drillSaved(L, day, dt); return d ? `🧩 이어서 확인하기 (${d.queue.length}개 남음)` : `🧩 이 ${part.length}개 확인하기`; })());
       $("#lsNext").parentNode.insertAdjacentHTML("afterend", `<button class="link-btn" id="lsSkip" style="display:block;margin:4px auto 0">확인 없이 넘어가기</button>`);
-      bindWordRows($("#lsW"), part);
+      bindWordRows($("#lsW"), part); bindPlayAll($("#lsPlay"), part, $("#lsW"));
       $("#lsSkip").onclick = () => { part.forEach((w) => { if (!S.srs[norm(w.word)]) trackWord(w, L.cat); }); go(); };
       const label = last ? after : `다음 단어 ${at + 2}/${sets}`;
       $("#lsNext").onclick = () => { window.scrollTo(0, 0); drill(L, day, frame, shuffle(part).map((word) => ({ word })), { title: dt, label, onEnd: go }); };
@@ -824,15 +866,15 @@
     const pr = pairOf(v.word);
     if (pr) { // 짝꿍 표현: 함께 쓰는 단어 하나만 비워요
       const text = pr.example.replace(new RegExp(pr.word, "i"), (m) => m.replace(new RegExp("\\b" + pr.gap + "\\b", "i"), "_____"));
-      const type = turn > 1 && turn % 2 === 0, base = { info: `${pr.ko} · ${pr.example}`, say: pr.example, show: pr.word, right: pr.gap };
+      const type = turn > 1 && turn % 2 === 0, base = { gl: PAIR_KO, info: `${pr.ko} · ${pr.example}`, say: pr.example, show: pr.word, right: pr.gap };
       const html = `<div class="q-sent">${esc(text)}</div><div class="center small muted" style="margin-top:6px">${esc(pr.ko)}</div>`;
       return type ? { ...base, type: { word: pr.gap }, label: "🤝 짝꿍 단어를 직접 써 보세요", html: html + `<div class="center q-hint">${esc(pr.gap.replace(/[A-Za-z]/g, (ch, k) => (k ? "_" : ch)).split("").join(" "))}</div>` }
         : { ...base, label: "🤝 함께 쓰는 짝꿍 단어는?", html, opts: shuffle([pr.gap, ...pr.wrong]) };
     }
     const bl = blankOf(v.example, v.word), way = turn < 2 ? (turn || !bl ? "ko" : "blank") : turn % 2 ? "en" : "type", info = v.ko + (v.example ? " · " + v.example : ""), say = v.example || v.word;
-    if (way === "en") return { label: "이 단어의 뜻은?", html: `<div class="q-word">${esc(v.word)}</div>`, right: v.ko, show: v.word, opts: four(v.ko, pool.map((x) => x.ko)), info, say };
+    if (way === "en") return { gl: Object.fromEntries(pool.map((x) => [x.ko, x.word])), label: "이 단어의 뜻은?", html: `<div class="q-word">${esc(v.word)}</div>`, right: v.ko, show: v.word, opts: four(v.ko, pool.map((x) => x.ko)), info, say };
     if (way === "type") return { type: v, label: "뜻에 맞는 단어를 직접 써 보세요", html: `<div class="q-word ko">${esc(v.ko)}</div>${bl ? `<div class="q-sent small">${esc(bl.text)}</div>` : ""}<div class="center q-hint">${esc(v.word.replace(/[A-Za-z]/g, (ch, k) => (k ? "_" : ch)).split("").join(" "))}</div>`, right: v.word, info, say };
-    return { label: way === "blank" ? "빈칸에 알맞은 단어는?" : "이 뜻의 단어는?", html: way === "blank" ? `<div class="q-sent">${esc(bl.text)}</div><div class="center small muted" style="margin-top:6px">${esc(v.example_ko || v.ko)}</div>` : `<div class="q-word ko">${esc(v.ko)}</div>`,
+    return { gl: Object.fromEntries(pool.concat(v).map((x) => [x.word, x.ko])), label: way === "blank" ? "빈칸에 알맞은 단어는?" : "이 뜻의 단어는?", html: way === "blank" ? `<div class="q-sent">${esc(bl.text)}</div><div class="center small muted" style="margin-top:6px">${esc(v.example_ko || v.ko)}</div>` : `<div class="q-word ko">${esc(v.ko)}</div>`,
       right: v.word, opts: four(v.word, pool.map((x) => x.word)), info, say };
   }
   /* 헷갈리는 문법 섞어 풀기: 첨삭에서 자주 틀린 유형을 더 많이, 같은 유형이 잇달아 나오지 않게 */
@@ -874,8 +916,8 @@
     // 오늘 틀린 단어를 먼저 넣고 나머지를 채워요
     shuffle(L.words).sort((a, b) => (miss[norm(b.word)] || 0) - (miss[norm(a.word)] || 0)).slice(0, nw).forEach((word, n) => qs.push({ word, turn: miss[norm(word.word)] || n % 2 ? 2 : 1 })); // 틀렸던 단어는 꼭 직접 쓰기
     gramPick(ng).forEach((g) => qs.push(gramQ(g)));
-    shuffle(L.expressions).slice(0, ne).forEach((x) => qs.push({ label: "이 뜻의 표현은?", html: `<div class="q-word ko">${esc(x.ko)}</div>`, right: x.phrase, opts: four(x.phrase, more("expressions").filter((y) => !x.g || y.g !== x.g).map((y) => y.phrase)), info: x.example || "", say: x.example || x.phrase }));
-    shuffle(L.upgrades).slice(0, nu).forEach((x) => qs.push({ label: "더 고급스럽게 바꾸면?", html: `<div class="q-word">${esc(x.plain)}</div>`, right: x.ups[0], opts: four(x.ups[0], more("upgrades").map((y) => y.ups[0])), info: x.ko || "", say: x.example || x.ups[0] }));
+    shuffle(L.expressions).slice(0, ne).forEach((x) => qs.push({ gl: Object.fromEntries(more("expressions").map((y) => [y.phrase, y.ko])), label: "이 뜻의 표현은?", html: `<div class="q-word ko">${esc(x.ko)}</div>`, right: x.phrase, opts: four(x.phrase, more("expressions").filter((y) => !x.g || y.g !== x.g).map((y) => y.phrase)), info: x.example || "", say: x.example || x.phrase }));
+    shuffle(L.upgrades).slice(0, nu).forEach((x) => qs.push({ gl: Object.fromEntries(more("upgrades").map((y) => [y.ups[0], (y.ko || y.plain).split(/ [—–-] |[.;]/)[0]])), label: "더 고급스럽게 바꾸면?", html: `<div class="q-word">${esc(x.plain)}</div>`, right: x.ups[0], opts: four(x.ups[0], more("upgrades").map((y) => y.ups[0])), info: x.ko || "", say: x.example || x.ups[0] }));
     shuffle(L.sentences).slice(0, ns).forEach((x) => qs.push({ label: "순서대로 눌러 문장을 완성하세요", html: `<div class="q-sent" style="font-family:inherit">${esc(x.ko)}</div>`, order: chunkUp(x.en), right: x.en, info: x.pattern || "", say: x.en }));
     drill(L, day, frame, qs, { title: "🧩 확인 퀴즈", label: after, onEnd: next, onScore: (sc, n) => { const cur = S.lessons[day]; if (cur) { cur.score = [sc, n]; save(); } }, again: () => lessonQuiz(L, day, frame, next, after) });
   }
@@ -891,6 +933,7 @@
     const missed = new Set(old ? old.missed : []);
     const keep = () => { if (day === "mix") return; try { localStorage[DRILL] = JSON.stringify({ key: drillKey(L, day, title), queue, total, score, done, missed: [...missed] }); } catch (e) {} };
     const show = () => {
+      Speech.stop();
       if (!queue.length) {
         if (day !== "mix") localStorage.removeItem(DRILL); // 섞어 풀기는 레슨에서 풀던 문제를 덮지 않게 저장하지 않아요
         if (onScore) onScore(score, total);
@@ -915,11 +958,14 @@
         slot.first = false; slot.turn++;
         if (slot.need) queue.splice(ok ? 6 : 3, 0, slot);
         keep();
+        const copy = ok || q.order || q.right === "∅" ? "" : slot.it.g ? q.right : q.show || q.right; // 문장 순서 문제는 길어서 빼요
         $("#fb").innerHTML = `<div class="q-fb ${ok ? "ok" : "ng"}"><div class="q-fb-t">${ok ? (slot.need ? "맞았어요! 한 번만 더 나올게요" : "정답이에요! 👏") : "아쉬워요. 잠시 뒤에 다시 나와요"}</div>
           <div class="row" style="gap:8px"><b class="q-ans">${esc(q.show || q.right)}</b>${sayBtn(q.say, "sm")}</div><div class="small">${esc(q.info)}</div>
-          <button class="btn btn-block" id="nx" style="margin-top:12px">${queue.length ? "다음 문제" : "결과 보기"}</button></div>`;
+          ${copy ? copyHtml(!queue.length) : `<button class="btn btn-block" id="nx" style="margin-top:12px">${queue.length ? "다음 문제" : "결과 보기"}</button>`}</div>`;
         $("#nx").onclick = show;
-        $("#nx").focus({ preventScroll: true });
+        const sw = slot.it.word; sayAnswer(sw ? wordSay(sw.word, sw.example) : q.say);
+        if (q.gl) glossOpts((b) => q.gl[b.dataset.w]);
+        if (copy) bindCopy(copy, show, !!q.type); else $("#nx").focus({ preventScroll: true });
       };
       if (q.type) {
         let warned = false;
@@ -1110,7 +1156,8 @@
       $("#fxOut").innerHTML = `<div class="q-fb ${ok ? "ok" : "ng"}"><div class="q-fb-t">${ok ? "맞아요! 이제 내 거예요 👏" : "이렇게 고쳐요 · 내일 다시 나와요"}</div><b class="q-ans">${esc(f.x.right)}</b><div class="small">${esc(f.x.reason || "")}</div>
         ${!ok && t ? `<button class="link-btn" id="fxMine">내 답도 같은 뜻으로 맞아요</button>` : ""}<button class="btn btn-block" id="fxNext" style="margin-top:10px">${last ? endLabel : "다음"}</button></div>`;
       if ($("#fxMine")) $("#fxMine").onclick = (e) => { mark(true); e.currentTarget.textContent = "✓ 맞은 걸로 바꿨어요"; e.currentTarget.disabled = true; };
-      $("#fxNext").onclick = go; $("#fxNext").focus();
+      $("#fxNext").onclick = () => { Speech.stop(); go(); }; $("#fxNext").focus();
+      sayAnswer(full);
     };
     const send = () => { const t = $("#fxIn").value.trim(); if (t) answer(t); };
     $("#fxGo").onclick = send; $("#fxNo").onclick = () => answer("");
@@ -2305,6 +2352,7 @@
       return shuffle([v, ...pick]);
     }
     function show() {
+      Speech.stop();
       if (i >= qs.length) return finish();
       const { v, m, bl, retry } = qs[i];
       let prompt = "", body = "";
@@ -2334,9 +2382,12 @@
           <div class="row" style="gap:8px"><b class="q-ans">${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span>${sayBtn(v.word, "sm")}</div>
           <div style="font-weight:700">${esc(v.ko)}</div>
           ${v.example ? `<div class="wr-ex">${esc(v.example)}</div>` : ""}${v.example_ko ? `<div class="wr-exko">${esc(v.example_ko)}</div>` : ""}
-          <button class="btn btn-block" id="nx" style="margin-top:12px">${i + 1 < qs.length ? "다음 문제" : "결과 보기"}</button></div>`;
-        $("#nx").onclick = () => { i++; show(); };
-        $("#nx").focus({ preventScroll: true });
+          ${ok ? `<button class="btn btn-block" id="nx" style="margin-top:12px">${i + 1 < qs.length ? "다음 문제" : "결과 보기"}</button>` : copyHtml(i + 1 >= qs.length)}</div>`;
+        const next = () => { i++; show(); };
+        $("#nx").onclick = next;
+        glossOpts((b) => { const x = dist.concat(v).find((y) => y.word === b.dataset.w); return x && (m === "ko" ? x.word : x.ko); });
+        sayAnswer(wordSay(v.word, v.example));
+        if (ok) $("#nx").focus({ preventScroll: true }); else bindCopy(v.word, next, m === "spell");
       };
       $$(".choices button").forEach((b) => (b.onclick = () => answer(b.dataset.w === v.word, b.dataset.w)));
       if (m === "spell") {
@@ -2385,7 +2436,7 @@
         $("#again").onclick = route; studied();
         return;
       }
-      const w = pool[i];
+      const w = pool[i]; Speech.stop();
       view.innerHTML = `<div class="page-head"><h1>카드 복습</h1><p>${i + 1} / ${pool.length}</p></div>${tabs}
         <div class="flash" id="fc">
           <div class="fl-word">${esc(w.word)}</div><div class="fl-pos">${esc(w.pos || "")}</div>
@@ -2394,7 +2445,7 @@
           <button class="btn btn-ghost btn-block" id="flip" style="margin-top:16px">뜻 보기</button>
           <div class="grid-2 hidden" id="judge" style="margin-top:16px"><button class="btn btn-ghost" id="no">😵 몰랐어요</button><button class="btn" id="yes">😎 알았어요</button></div>
         </div>`;
-      $("#flip").onclick = () => { $(".fl-back").classList.remove("hidden"); $("#flip").classList.add("hidden"); $("#judge").classList.remove("hidden"); };
+      $("#flip").onclick = () => { sayAnswer(wordSay(w.word, w.example)); $(".fl-back").classList.remove("hidden"); $("#flip").classList.add("hidden"); $("#judge").classList.remove("hidden"); };
       const judge = (ok) => {
         const k = w.word.toLowerCase();
         if (!again.has(k)) { if (ok) known++; if (!ok || S.saved[k]) recordWord(w, ok); }
@@ -2784,6 +2835,7 @@
         <div class="field"><label>읽기 속도 <span class="muted" id="rv">${st.rate.toFixed(2)}x</span></label><input type="range" id="rate" min="0.6" max="1.3" step="0.05" value="${st.rate}" /></div>
         <div class="field"><label>목소리</label><div class="row"><select class="input" id="voice"></select><button class="speak-btn" id="test">${ICON.speaker}</button></div></div>
         <label class="row" style="font-weight:700;cursor:pointer"><input type="checkbox" id="auto" ${st.autoSpeak ? "checked" : ""} style="width:20px;height:20px;accent-color:var(--ink)" /> AI 채팅 답변 자동으로 읽기</label>
+        <div class="field"><label>문제를 풀면 읽어 주기</label><div class="pill-group" id="qSay">${[["all", "단어 + 예문"], ["word", "단어만"], ["off", "끄기"]].map(([k, l]) => `<button data-q="${k}" class="${quizSay() === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
         ${Speech.isApple ? `<details class="hint-box"><summary>🍎 더 자연스러운 애플 목소리 받기 (무료)</summary><div class="small">아이폰: <b>설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 영어</b>에서 <b>Ava · Zoe · Evan · Nathan</b> 중 하나의 <b>(고품질)</b> 또는 <b>(프리미엄)</b>을 내려받으세요. 맥: 시스템 설정 → 손쉬운 사용 → 읽기 및 말하기 → 시스템 음성 → 음성 관리. 받은 뒤 앱을 다시 열면 '자동'이 그 목소리를 골라요.</div></details>` : ""}
         ${Speech.isIOS || Speech.isApple ? `<div class="field"><label>🔇 무음 모드 · 유튜브와 함께 <span class="small muted">(위쪽 🔊/🎧 버튼으로도 바꿀 수 있어요)</span></label>
           <div class="snd-modes" id="sndMode">
@@ -2850,6 +2902,7 @@
       }, 2000);
     };
     $("#test").onclick = (e) => Speech.speak("The crux of the matter is who actually benefits from the policy.", { btn: e.currentTarget });
+    $$("#qSay button").forEach((b) => (b.onclick = () => { st.quizSay = b.dataset.q; save(); $$("#qSay button").forEach((x) => x.classList.toggle("on", x === b)); }));
     $("#auto").onchange = (e) => { st.autoSpeak = e.target.checked; save(); };
     $$("#sndMode button").forEach((b) => (b.onclick = () => setSoundMode(b.dataset.m)));
     $("#exp").onclick = () => {

@@ -89,6 +89,14 @@ window.Speech = (function () {
     if (el.dataset.unlocked) return;
     try { el.src = silentUrl(); const p = el.play(); if (p && p.then) p.then(() => { el.dataset.unlocked = "1"; if (el.src === silentSrc) el.pause(); }, () => {}); } catch (e) {}
   }
+  // 자동으로 읽을 때: 이미 만들어 둔 음성 파일이 있으면 쓰고, 새로 만들지는 않아요 (무료 한도를 아껴요)
+  async function haveFiles(parts) {
+    try {
+      const cache = await caches.open("mongle-tts");
+      for (const t of parts) { const key = accent + "|" + t; if (!ttsMem.has(key) && !(await cache.match("https://tts.mongle.local/" + encodeURIComponent(key)))) return false; }
+      return true;
+    } catch (e) { return false; }
+  }
   async function ttsUrl(text) {
     const key = accent + "|" + text;
     if (ttsMem.has(key)) return ttsMem.get(key);
@@ -202,10 +210,11 @@ window.Speech = (function () {
     const parts = chunks(text);
     const file = useFile();
     if (file) unlockVoice();
-    ready.then(() => {
+    ready.then(async () => {
+      const useIt = file && (!opts.auto || (await haveFiles(parts)));
       if (my !== seq) return; // 기다리는 사이에 멈추거나 다른 걸 읽기 시작했어요
       if (mode === "both") setSession("playback");
-      if (file) return speakFile(parts, my, opts, finish, (rest) => speakSynth(rest, my, opts, finish));
+      if (useIt) return speakFile(parts, my, opts, finish, (rest) => speakSynth(rest, my, opts, finish));
       speakSynth(parts, my, opts, finish);
     });
   }
