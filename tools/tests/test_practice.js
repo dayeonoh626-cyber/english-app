@@ -17,7 +17,7 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   const day = await p.evaluate(() => Math.floor(Date.parse(new Date().toLocaleDateString("sv-SE")) / 864e5));
   await p.evaluate((d) => {
     const s = JSON.parse(localStorage["depth-english-v1"]);
-    s.srs = { iconography: { c: "art", b: 0, d }, zeitgeisty: { c: "art", b: 2, d: d - 1, w: { word: "zeitgeisty", pos: "adj.", ko: "시대정신다운", example: "A zeitgeisty design sells.", example_ko: "" } }, chiaroscuro: { c: "art", b: 1, d: d + 5 }, canon: { c: "art", b: 0, d: d - 40 } };
+    s.srs = { iconography: { c: "art", b: 0, d }, zeitgeisty: { c: "art", b: 3, d: d - 1, w: { word: "zeitgeisty", pos: "adj.", ko: "시대정신다운", example: "A zeitgeisty design sells.", example_ko: "" } }, chiaroscuro: { c: "art", b: 1, d: d + 5 }, canon: { c: "art", b: 0, d: d - 40 } };
     s.writings = [{ kind: "compose", text: "Many people says that a art is useless. It matter.", prompt: "x", date: Date.now() - 4 * 864e5, result: { corrections: [{ wrong: "says", right: "say", type: "문법", reason: "복수 주어" }, { wrong: "a", right: "", type: "문법", reason: "" }, { wrong: "matter", right: "matters", type: "문법", reason: "3인칭 단수" }], upgrade_notes: [] } }];
     s.settings.dayWords = 20; localStorage["depth-english-v1"] = JSON.stringify(s);
   }, day);
@@ -25,29 +25,29 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   assert.equal(await p.innerText("#lsNum .on"), "20개"); await shot("start");
   await p.click("#lsGo"); await p.waitForSelector(".tf-types");
   let s = await S(), D = Object.keys(s.lessons)[0], L = s.lessons[D];
-  assert.equal(L.words.length, 20); assert.deepEqual(L.review.map((w) => w.word), ["iconography", "zeitgeisty"]); assert.equal(L.fix.length, 2); assert(!s.srs.canon);
+  assert.equal(L.words.length, 20); assert.deepEqual(L.review.map((w) => w.word), ["iconography", "zeitgeisty", "chiaroscuro"]); assert.equal(L.fix.length, 2); assert(!s.srs.canon);
   await p.click(".dock > a.btn");
   // 복습: iconography 고르기, zeitgeisty 직접 쓰기(한 글자 틀리면 기회 한 번 더)
   await p.locator(".choices button", { hasText: /^iconography$/ }).click(); await p.click("#nx");
   await p.fill("#sp", "zeitgeistty"); await p.click("#spGo"); assert.equal(await p.locator("#nx").count(), 0); await shot("type");
-  await p.fill("#sp", "zeitgeisty"); await p.press("#sp", "Enter"); await p.click("#nx"); await p.waitForSelector(".score-big");
-  s = await S(); assert.deepEqual([s.srs.iconography.b, s.srs.iconography.d], [1, day + 7]); assert(!s.srs.zeitgeisty, "graduated");
+  await p.fill("#sp", "zeitgeisty"); await p.press("#sp", "Enter"); await p.click("#nx"); await p.fill("#sp", "chiaroscuro"); await p.click("#spGo"); await p.click("#nx"); await p.waitForSelector(".score-big");
+  s = await S(); assert.deepEqual([s.srs.iconography.b, s.srs.iconography.d], [1, day + 3]); assert(!s.srs.zeitgeisty, "graduated"); assert.equal(s.srs.chiaroscuro.d, day + 5, "pulled early: schedule unchanged");
   await p.click("#lsNext");
   // 실수 고치기: 하나 맞히고 하나 틀리기
   await p.waitForSelector("#fxIn"); await p.fill("#fxIn", "say"); await p.click("#fxGo"); await shot("fix"); assert.equal(await p.locator(".q-fb.ok").count(), 1); await p.click("#fxNext");
   await p.click("#fxNo"); await p.click("#fxNext");
   s = await S(); assert.deepEqual(Object.values(s.fixes).map((f) => f[0]).sort(), [0, 1]);
-  // 단어를 건너뛰어도 3일 뒤 확인에 들어가요
+  // 단어를 건너뛰어도 내일 확인에 들어가요
   await p.waitForSelector("#lsW"); await p.click("#lsSkip"); await p.waitForTimeout(100); s = await S();
-  assert.equal(L.words.slice(0, 10).filter((w) => s.srs[w.word.toLowerCase()]?.d === day + 3).length, 10); assert(JSON.stringify(s.srs).length < 900, "bank words are stored without content");
+  assert.equal(L.words.slice(0, 10).filter((w) => s.srs[w.word.toLowerCase()]?.d === day + 1).length, 10); assert(JSON.stringify(s.srs).length < 900, "bank words are stored without content");
   // 듣기
   await p.evaluate((d) => (location.hash = `#/lesson/${d}/listen`), D); await p.waitForSelector("#lnMode"); await shot("shadow");
   await p.click("#lnMic"); await p.waitForSelector("#lnOut .ls-en"); assert.match(await p.innerText("#lnOut"), /% 일치/);
   await p.click('[data-m="dict"]'); const en = L.passage[0].en, ws = en.split(" ");
   await p.fill("#lnText", ws.filter((_, i) => i !== 1).join(" ").toUpperCase()); await p.click("#lnCheck"); await shot("dict");
-  assert.deepEqual(await p.locator("mark.miss").allInnerTexts(), [ws[1]]);
+  assert.equal((await p.locator("mark.miss").allInnerTexts()).join("-"), ws[1].replace(/[—–-]+$/, ""));
   for (let i = 0; i < 8; i++) await p.click("#lsNext");
-  await p.waitForFunction(() => location.hash.endsWith("/quiz"));
+  await p.waitForFunction(() => location.hash.endsWith("/sentences"));
   // 말하기: 세 번 말하고 첨삭
   await p.evaluate((d) => (location.hash = `#/lesson/${d}/speak`), D);
   for (let i = 0; i < 3; i++) { await p.click("#spGo2"); await p.waitForTimeout(1100); await p.click("#spGo2"); await p.waitForFunction(() => !document.querySelector("#spGo2").disabled); }
@@ -62,6 +62,6 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   const old = await p.evaluate(() => { const m = Sync.merge({ srs: { a: { d: 3 } }, fixes: { x: [1, 9] } }, { srs: { a: { d: 9 }, b: { d: 1 } }, fixes: { x: [0, 5] } }); return [m.srs, m.fixes]; });
   assert.deepEqual(old, [{ a: { d: 9 }, b: { d: 1 } }, { x: [1, 9] }]);
   await p.evaluate((d) => { const s = JSON.parse(localStorage["depth-english-v1"]), l = s.lessons[d]; delete l.did; delete l.fix; l.review = []; l.step = 2; localStorage["depth-english-v1"] = JSON.stringify(s); }, D);
-  await p.goto(B + "?2#/lesson"); await p.waitForSelector(".tf-types"); assert.match(await p.locator(".dock > a.btn").getAttribute("href"), /expressions$/);
+  await p.goto(B + "?2#/lesson"); await p.waitForSelector(".tf-types"); assert.match(await p.locator(".dock > a.btn").getAttribute("href"), /passage$/);
   assert.deepEqual(errs, []); console.log("OK"); await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -81,9 +81,11 @@ const LESSON = {
     const L = Object.values((await S(pg)).lessons)[0];
     assert.equal(L.src, ai ? "ai" : "bank"); assert.equal(L.words.length, 50); assert.equal(new Set(L.words.map((w) => w.word)).size, 50); if (!ai) assert.deepEqual([L.sentences.length, L.expressions.length, L.upgrades.length, L.compose.length], [9, 12, 12, 12]); assert(L.model);
     await pg.click(".dock > a.btn");
-    for (const st of ["words", "sentences", "expressions", "passage"]) {
+    for (const st of ["words", "passage", "listen", "sentences", "expressions"]) {
+      if (st === "listen" && !ai) continue;
       await pg.waitForFunction((s) => location.hash.endsWith(s), st); await pg.waitForTimeout(100);
       if (st === "passage") { assert(await pg.locator(".ls-line mark").count() >= (ai ? 12 : 0)); await pg.locator(".ls-line").first().click(); }
+      if (st === "listen") { if (ai) { await pg.waitForSelector("#lnMode"); await pg.click("#lsPass"); } continue; }
       await noOverflow(st); await shot(st);
       if (st !== "words") { await pg.click("#lsNext"); continue; }
       for (let k = 0; k < 5; k++) {
@@ -92,7 +94,6 @@ const LESSON = {
         await pg.click("#lsNext"); await drill(pg, L, 10); await noOverflow("drill"); if (!k) await shot("drill"); await pg.click("#lsNext"); await pg.waitForTimeout(60);
       }
     }
-    if (ai) { await pg.waitForSelector("#lnMode"); await pg.click("#lsPass"); }
     const QN = 13 + 5 + Math.min(4, L.expressions.length) + Math.min(4, L.upgrades.length) + Math.min(4, L.sentences.length);
     await pg.waitForSelector(".quiz-card"); await shot("quiz"); await noOverflow("quiz"); await drill(pg, L, QN, shot);
     await pg.waitForSelector(".score-big"); await pg.click("#lsNext");
@@ -120,8 +121,8 @@ const LESSON = {
     // 다음 날 레슨은 틀린 단어 복습부터, 한 번 맞혀도 내일 또 나와요
     await pg.evaluate(() => { const s = JSON.parse(localStorage["depth-english-v1"]); s.lessons = {}; Object.values(s.saved).forEach((w) => (w.due -= 864e5)); localStorage["depth-english-v1"] = JSON.stringify(s); window.onbeforeunload = null; });
     await pg.goto(BASE + "?2#/lesson"); await pg.click("#lsGo"); await pg.click("#lsBank", { timeout: 1500 }).catch(() => {}); await pg.waitForSelector(".tf-types");
-    const L2 = Object.values((await S(pg)).lessons)[0]; assert.deepEqual(L2.review.map((w) => w.word.toLowerCase()).sort(), miss.sort());
-    await pg.click(".dock > a.btn"); await drill(pg, L2, miss.length); await shot("review");
+    const L2 = Object.values((await S(pg)).lessons)[0]; assert.deepEqual(L2.review.slice(0, miss.length).map((w) => w.word.toLowerCase()).sort(), miss.sort()); assert(L2.review.length >= 30); // 모자라면 곧 나올 단어를 당겨 와요
+    await pg.click(".dock > a.btn"); await drill(pg, L2, L2.review.length); await shot("review");
     const sv = (await S(pg)).saved; assert(miss.every((k) => sv[k].due < Date.now() + 864e5));
     console.log(name, "OK");
   };

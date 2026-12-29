@@ -31,6 +31,7 @@ Each script injects a `MOCK` that replaces `AI.*` (AI cannot run on localhost be
 `node tools/tests/test_say.js [out/]` covers reading answers aloud, option meanings, copying a missed answer and playing a word set.
 
 `node tools/tests/test_back.js [out/]` covers going back and forward in a lesson and the unchanged logo row.
+`node tools/tests/test_review.js [out/]` covers how many review words a lesson gets, mixing them into word sets, and the three parts.
 
 `node tools/tests/test_voice.js` covers recordings: playing, caching, fallback to the device voice, stopping and settings.
 
