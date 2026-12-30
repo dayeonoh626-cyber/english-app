@@ -545,7 +545,7 @@ body.focus .quiz-card { padding: 14px 16px 18px; margin: 8px 0 10px; }
 body.focus .choices button { padding: 12px 16px; }
 body.focus .q-word { font-size: 28px; }
 body.focus .q-word.ko { font-size: 21px; }
-.toast { width: max-content; max-width: min(92vw, 420px); pointer-events: none; }
+.toast { top: 74px; opacity: 0; transition: transform .3s var(--ease), opacity .2s; width: max-content; max-width: min(92vw, 420px); pointer-events: none; }
 
 .answer-box.multi { flex-wrap: wrap; }
 .answer-box.multi textarea { flex: 1 0 100%; max-height: none; }
@@ -625,3 +625,5 @@ body.qpast #view > :not(#qPast), body.qpast #lsFwd { display: none !important; }
 .cp-keys { display: flex; flex-wrap: wrap; gap: 6px; }
 .cp-keys button { min-height: 36px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-family: var(--read); font-size: 15px; font-weight: 600; color: var(--ink); text-align: left; }
 .cp-keys i { font: 500 12.5px/1.4 inherit; font-family: inherit; font-style: normal; color: var(--ink-2); }
+.toast.show { opacity: 1; }
+body.focus .toast { top: 112px; } /* 알림이 로고 줄을 가리지 않게 */

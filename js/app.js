@@ -22,7 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
-  const APP_VERSION = "v34"; // sw.js CACHE 숫자와 같이 올려요
+  const APP_VERSION = "v35"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }
@@ -362,6 +362,12 @@
     };
     b.onclick = () => (at > 0 ? open(at - 1) : b.before0 && b.before0());
     num.style.visibility = ""; paint();
+  }
+  // 아이폰은 키보드가 뜨면 화면을 위로 밀어서 로고 줄이 가려져요. 밀린 만큼 내려서 늘 보이게 해요
+  if (window.visualViewport) {
+    const vv = window.visualViewport, bar = $(".topbar");
+    const pin = () => { const y = vv.scale > 1.05 ? 0 : Math.max(0, Math.round(vv.offsetTop)); bar.style.transform = y ? `translateY(${y}px)` : ""; };
+    vv.addEventListener("scroll", pin); vv.addEventListener("resize", pin); window.addEventListener("scroll", pin, { passive: true });
   }
   const reveal = (el) => el && el.scrollIntoView({ behavior: "smooth", block: "start" });
   // 키보드가 있으면 1~4로 보기 고르기

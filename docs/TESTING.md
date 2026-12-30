@@ -57,3 +57,4 @@ Each script injects a `MOCK` that replaces `AI.*` (AI cannot run on localhost be
 
 ## Vocab pipeline (removed 2026-12-08)
 The generator (`tools/vocab/gen_vocab.py`, `build_vocab.py`, `raw/`) was deleted in the cleanup; restore it from git history (`git show dbb4bf0:tools/vocab/...`) if new categories ever need bulk words. Do not rebuild from raw: hand-fixed Korean glosses live only in `js/data/vocab/`.
+- `test_header.js`: the logo row stays visible on every screen, scrolled, with a simulated iOS keyboard and with a toast.
