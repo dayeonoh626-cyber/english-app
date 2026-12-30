@@ -1,8 +1,8 @@
 /* 오프라인 지원 — 새 버전을 올릴 때 CACHE 숫자를 올려요 */
-const CACHE = "mongle-v33";
+const CACHE = "mongle-v34";
 const CORE = [
   "./", "index.html", "manifest.webmanifest", "css/style.css", "css/depth.css",
-  "js/config.js", "js/data/categories.js", "js/data/articles.js", "js/data/phrases.js", "js/data/toefl.js", "js/data/upgrade.js", "js/data/examples.js", "js/data/lesson.js", "js/data/pairs.js", "js/data/grammar.js", "js/data/voice.js",
+  "js/config.js", "js/data/categories.js", "js/data/articles.js", "js/data/phrases.js", "js/data/toefl.js", "js/data/upgrade.js", "js/data/examples.js", "js/data/lesson.js", "js/data/keys.js", "js/data/pairs.js", "js/data/grammar.js", "js/data/voice.js",
   "js/speech.js", "js/ai.js", "js/sync.js", "js/app.js",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
 ];

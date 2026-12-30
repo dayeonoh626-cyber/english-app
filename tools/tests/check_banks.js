@@ -4,6 +4,8 @@ const P = window.PAIRS, G = window.GRAMMAR, bad = [];
 P.forEach((p) => { if (!p.example_ko || p.wrong.some((w) => !w || / /.test(w)) || new Set(p.wrong.concat(p.gap)).size !== 4 || !p.word.split(" ").includes(p.gap) || !p.example.toLowerCase().includes(p.word)) bad.push(p.word); });
 G.forEach((g) => { if (!g.why || g.q.split("___").length !== 2 || new Set(g.wrong.concat(g.right)).size !== 4) bad.push(g.id + " " + g.q); });
 P.forEach((p) => p.wrong.concat(p.gap).forEach((w) => { if (!window.PAIR_KO[w]) bad.push("뜻 없음: " + w); }));
+// 영작 힌트: 문장마다 한 줄, 뜻이 모두 있어야 해요
+["lesson", "keys"].forEach((f) => require(`../../js/data/${f}.js`)); assert.equal(window.SENT_KEYS.length, window.LESSON_BANK.sentences.length); window.SENT_KEYS.flat().forEach((k) => { if (!k.en || !/[가-힣]/.test(k.ko)) bad.push("힌트: " + k.en); });
 // 앱에 든 예문에는 모두 뜻이 있어야 해요
 ["phrases", "upgrade", "examples"].forEach((f) => require(`../../js/data/${f}.js`));
 const fs = require("fs"), dir = __dirname + "/../../js/data/vocab/", ko = (e) => /[가-힣]/.test(window.EX_KO[e] || "");

@@ -8,8 +8,8 @@ W.push(...["ornament", "austerity", "lineage", "obsolete", "resonance", "bespoke
 const LESSON = {
   title: "Why imperfection sells", title_ko: "불완전함이 팔리는 이유",
   words: W.map(([word, example], i) => ({ word, pos: "n.", ko: `뜻${i}번`, nuance: "주로 격식 있는 글에 써요.", example, example_ko: "예문 해석" })),
-  sentences: ["Not only does the craft survive, but it also thrives in cities today.", "What buyers want is not perfection but a trace of the hand.", "Had machines replaced makers, the market might have vanished."].map((en) => ({ en, ko: "문장 해석", pattern: "Not only A but also B", explain: "도치 구문" })),
-  expressions: ["That said, …", "a case in point", "by the same token", "It is worth noting that…"].map((phrase, i) => ({ phrase, ko: "표현" + i, example: phrase + " example.", example_ko: "해석" })),
+  sentences: ["Not only does the craft survive, but it also thrives in cities today.", "What buyers want is not perfection but a trace of the hand.", "Had machines replaced makers, the market might have vanished."].map((en, i) => ({ en, ko: "문장 해석" + i, pattern: "Not only A but also B", explain: "도치 구문" })),
+  expressions: ["That said, …", "a case in point", "by the same token", "It is worth noting that…"].map((phrase, i) => ({ phrase, ko: "표현" + i, example: phrase + " example.", example_ko: "표현 해석" + i })),
   upgrades: ["get", "show", "big", "use"].map((plain, i) => ({ plain, ups: [["obtain", "demonstrate", "substantial", "employ"][i]], ko: "뉘앙스", example: "x", example_ko: "y" })),
   passage: W.map(([, en]) => ({ en, ko: "해석" })), model: "A model answer.", compose: [...Array(8).keys()].map((i) => ({ ko: "한국어 문장 " + i, en: "Model answer " + i + ".", hint: "not only · but also" })), prompt: "Is imperfection a luxury?", prompt_ko: "불완전함은 사치일까?",
 };
@@ -30,7 +30,7 @@ const LESSON = {
   };
   const S = (pg) => pg.evaluate(() => JSON.parse(localStorage.getItem("depth-english-v1")));
   // 문제 풀기: 첫 문제만 일부러 틀리고 나머지는 맞혀요 → 틀린 문제가 두 번 더 나와야 해요
-  const drill = async (pg, L, n, shot) => {
+  const drill = async (pg, L, n, shot, order) => { // order: 순서 맞추기로 시작하는 묶음 (첫 문제를 맞혀요)
     let seen = 0, retries = 0;
     for (; seen < 200; seen++) {
       await pg.waitForSelector(".quiz-card, .score-big");
@@ -47,9 +47,11 @@ const LESSON = {
         assert(await pg.locator("#lsBuilt.right").count(), "order answer"); if (shot) { await shot("order"); shot = null; }
       } else if (await pg.locator("#sp").count()) {
         await pg.evaluate(([L, bad]) => {
-          const lines = document.querySelector(".quiz-card").innerText.split("\n").map((x) => x.trim()), hint = document.querySelector(".q-hint").textContent.replace(/ /g, "");
+          const lines = document.querySelector(".quiz-card").innerText.split("\n").map((x) => x.trim()), sq = (x) => x.trim().replace(/\s+/g, " "), hint = document.querySelector(".q-hint").textContent.replace(/ /g, "");
           const pr = window.PAIRS.find((x) => lines.includes(x.ko) && x.gap.replace(/[A-Za-z]/g, (c, k) => (k ? "_" : c)) === hint);
           const w = pr ? { word: pr.gap } : L.words.concat(L.review || []).find((x) => lines.includes(x.ko.trim().replace(/\s+/g, " ")) && x.word.replace(/[A-Za-z]/g, (c, k) => (k ? "_" : c)).replace(/ /g, "") === hint);
+          const fr = !pr && !w && L.sentences.find((x) => lines.includes(sq(x.ko))), fw = fr && (fr.en.match(/[A-Za-z][a-z'’]+/g) || []).find((y) => y.replace(/./g, (c, k) => (k ? "_" : c)) === hint && lines.includes(sq(fr.en.replace(new RegExp("\\b" + y + "\\b"), "_____"))));
+          if (!bad && fw) { document.querySelector("#sp").value = fw; return document.querySelector("#spGo").click(); }
           if (bad || !w) return document.querySelector("#giveup").click();
           document.querySelector("#sp").value = w.word; document.querySelector("#spGo").click();
         }, [L, wrongOne]);
@@ -59,7 +61,7 @@ const LESSON = {
           const card = document.querySelector(".quiz-card").innerText, bs = [...document.querySelectorAll(".choices button")];
           const W = L.words.concat(L.review || []), sq = (x) => x.trim().replace(/\s+/g, " "), lines = card.split("\n").map(sq);
           const good = (o) => W.some((w) => (w.word === o && (lines.includes(sq(w.ko)) || w.example.split(new RegExp(w.word.slice(0, -1) + "\\w*", "i")).some((f) => f.trim().length > 8 && card.includes(f.trim())))) || (w.ko === o && lines.includes(sq(w.word))))
-            || L.expressions.some((x) => x.phrase === o && card.includes(x.ko)) || L.upgrades.some((x) => x.ups[0] === o && card.split("\n").includes(x.plain));
+            || L.expressions.some((x) => x.phrase === o && (lines.includes(sq(x.ko)) || (card.includes("어울리는 표현") && lines.includes(sq(x.example_ko || "-"))))) || L.upgrades.some((x) => x.ups[0] === o && (lines.includes(x.plain) || card.includes(`'${x.plain}'`)));
           const pq = window.PAIRS.find((x) => card.includes("짝꿍") && card.split("\n").some((l) => l.trim() === x.ko)), gq = window.GRAMMAR.find((x) => card.includes("🔀") && card.includes(x.q.replace("___", "_____"))), fixed = pq ? pq.gap : gq && gq.right;
           if (fixed) { const k = bs.findIndex((b) => b.dataset.w === fixed); if (k < 0) throw new Error("no answer: " + card); return wrongOne ? (k + 1) % 4 : k; }
           const k = bs.findIndex((b) => good(b.dataset.w)); return wrongOne ? (k + 1) % 4 : Math.max(k, 0);
@@ -68,7 +70,7 @@ const LESSON = {
       }
       if (seen === 1) await pg.click("#nx"); else await pg.evaluate(() => document.querySelector("#nx").click()); // 한 번은 진짜 클릭으로
     }
-    assert(retries >= 2, "wrong answer must come back twice"); assert(seen >= n + 2 && seen < 200, `seen ${seen} of ${n}`);
+    assert(retries >= (order ? 0 : 2), "wrong answer must come back twice"); assert(seen >= n + (order ? 0 : 2) && seen < 200, `seen ${seen} of ${n}`);
     return seen;
   };
   const run = async (name, vp, ai) => {
@@ -79,7 +81,7 @@ const LESSON = {
     await pg.click("#lsGo"); await pg.waitForSelector("#lsBank"); await pg.waitForSelector(".tf-types"); await shot("overview");
     assert.equal(await pg.locator('.tf-type[href$="/speak"]').count(), ai ? 1 : 0);
     const L = Object.values((await S(pg)).lessons)[0];
-    assert.equal(L.src, ai ? "ai" : "bank"); assert.equal(L.words.length, 50); assert.equal(new Set(L.words.map((w) => w.word)).size, 50); if (!ai) assert.deepEqual([L.sentences.length, L.expressions.length, L.upgrades.length, L.compose.length], [9, 12, 12, 12]); assert(L.model);
+    assert.equal(L.src, ai ? "ai" : "bank"); assert.equal(L.words.length, 50); assert.equal(new Set(L.words.map((w) => w.word)).size, 50); if (!ai) assert.deepEqual([L.sentences.length, L.expressions.length, L.upgrades.length, L.compose.length], [6, 8, 8, 10]); assert(L.model);
     await pg.click(".dock > a.btn");
     for (const st of ["words", "passage", "listen", "sentences", "expressions"]) {
       if (st === "listen" && !ai) continue;
@@ -87,21 +89,29 @@ const LESSON = {
       if (st === "passage") { assert(await pg.locator(".ls-line mark").count() >= (ai ? 12 : 0)); await pg.locator(".ls-line").first().click(); }
       if (st === "listen") { if (ai) { await pg.waitForSelector("#lnMode"); await pg.click("#lsPass"); } continue; }
       await noOverflow(st); await shot(st);
-      if (st !== "words") { await pg.click("#lsNext"); continue; }
+      if (st === "passage") { await pg.click("#lsNext"); continue; }
+      if (st !== "words") { // 문장·표현: 첫 묶음은 풀고 나머지는 넘어가요
+        const each = st === "sentences" ? 3 : 4, tot = st === "sentences" ? L.sentences.length : Math.max(L.expressions.length, L.upgrades.length);
+        await pg.click("#lsNext"); await drill(pg, L, st === "sentences" ? (Math.min(3, L.sentences.length) * 2) : Math.min(4, L.expressions.length) + Math.min(4, L.upgrades.length), null, st === "sentences"); await shot(st + "_done"); await pg.click("#lsNext"); await pg.waitForTimeout(60);
+        for (let k = 1; k < Math.ceil(tot / each); k++) { assert.match(await pg.innerText("h1"), new RegExp(`${k + 1}/`)); await pg.click("#lsSkip"); await pg.waitForTimeout(60); }
+        continue;
+      }
       for (let k = 0; k < 5; k++) {
         assert.equal(await pg.locator(".wr").count(), 10); assert.match(await pg.innerText("h1"), new RegExp(`${k + 1}/5`));
         if (k > 1) { await pg.click("#lsSkip"); await pg.waitForTimeout(60); continue; }
         await pg.click("#lsNext"); await drill(pg, L, 10); await noOverflow("drill"); if (!k) await shot("drill"); await pg.click("#lsNext"); await pg.waitForTimeout(60);
       }
     }
-    const QN = 13 + 5 + Math.min(4, L.expressions.length) + Math.min(4, L.upgrades.length) + Math.min(4, L.sentences.length);
+    const QN = 8 + 5 + 2 + 2 + 1; assert(L.compose.filter((x) => /오늘 배운/.test(x.from)).length >= 7);
     await pg.waitForSelector(".quiz-card"); await shot("quiz"); await noOverflow("quiz"); await drill(pg, L, QN, shot);
     await pg.waitForSelector(".score-big"); await pg.click("#lsNext");
     const compose = async (n, tag) => { for (let i = 0; i < n; i++) {
       await pg.waitForFunction((t) => document.querySelector("#cp")?.innerText.startsWith(t), `${i + 1} / ${n}`);
       if (i === n - 1) { await pg.click("#cpShow"); } else { await pg.fill("#cp textarea", "This is my own English sentence."); await pg.click("#cp .send-btn"); }
       await pg.waitForSelector("#cp .model"); assert.equal(await pg.locator("#cpShow").count(), 0); assert.equal(await pg.locator("#cp .review").count(), i < n - 1 ? 1 : 0); assert.equal(await pg.locator("#cp .band").count(), ai && i < n - 1 ? 1 : 0);
-      if (!i) await shot(tag); await noOverflow(tag); await pg.click("#cpNext"); } };
+      if (!i) await shot(tag); await noOverflow(tag); await pg.click("#cpNext"); }
+      await pg.waitForFunction(() => /한 번 더/.test(document.querySelector("#cp")?.innerText)); await pg.click("#cpShow"); await pg.click("#cpNext"); }; // 답만 본 문장은 한 번만 더
+    await pg.click("#cpMore"); await pg.click("#cpMore"); await pg.click("#cpMore"); assert.equal(await pg.locator(".cp-h").count() >= 4, true); await pg.locator(".cp-keys button").first().click(); assert((await pg.inputValue("#cp textarea")).length > 1); await shot("hints");
     await compose(L.compose.length, "compose");
     if (ai) { await pg.waitForSelector("#spGo2"); await pg.click("#lsPass"); }
     await pg.waitForSelector("#lsBox textarea");
@@ -138,7 +148,7 @@ const LESSON = {
   for (const id of await pg.evaluate(() => CATEGORIES.map((c) => c.id))) {
     await pg.click(".hint-box summary"); await pg.selectOption("#lsCat", id); await pg.click("#lsNew"); await pg.click("#lsBank");
     await pg.waitForSelector(".tf-types"); const L = Object.values((await S(pg)).lessons)[0];
-    assert(L.cat === id && L.words.length === 50 && L.words.every((w) => w.word && w.ko && w.example) && L.compose.length === 12 && L.expressions.every((x) => x.phrase) && L.upgrades.every((x) => x.ups[0]), id);
+    assert(L.cat === id && L.words.length === 50 && L.words.every((w) => w.word && w.ko && w.example) && L.compose.length === 10 && L.expressions.every((x) => x.phrase) && L.upgrades.every((x) => x.ups[0]), id);
   }
   // 인터넷 없이: 기본 영작 → 모범 답안 + 첨삭 대기 → 연결되면 자동 첨삭
   await pg.goto(BASE + "#/write/compose");

@@ -29,5 +29,11 @@ const B = "http://localhost:8765/", OUT = process.argv[2];
   await p.evaluate((d) => (location.hash = `#/lesson/${d}/words`), D); await p.waitForTimeout(100); await p.goto(`${B}?y#/lesson/${D}/words`);
   for (let i = 0; i < 5; i++) { await p.click("#lsSkip"); await p.waitForTimeout(80); }
   assert(p.url().endsWith("/passage")); assert.match(await p.innerText("body"), /1부 외우기 끝/);
+  // 영작은 오늘 배운 것 위주, 지난 레슨 문장도 섞여요
+  await p.goto(`${B}?q#/settings`); await p.evaluate((d) => { const s = JSON.parse(localStorage["depth-english-v1"]), l = s.lessons[d]; s.lessons = {}; [1, 3].forEach((n) => (s.lessons[new Date(Date.parse(d) - n * 864e5).toISOString().slice(0, 10)] = JSON.parse(JSON.stringify(Object.assign(l, { done: 1 }))))); localStorage["depth-english-v1"] = JSON.stringify(s); }, D);
+  await p.goto(`${B}?r#/lesson`); await p.click("#lsGo"); await p.waitForSelector(".ls-part"); const N = (await S()).lessons[D], cnt = (re) => N.compose.filter((x) => re.test(x.from)).length; assert.equal(N.compose.length, 10); assert.equal(cnt(/지난/), 2); assert.equal(cnt(/오늘/), 8);
+  const taught = JSON.stringify([N.words, N.sentences, N.expressions, N.upgrades]); assert(N.compose.filter((x) => /오늘/.test(x.from)).every((x) => taught.includes(JSON.stringify(x.en).slice(1, -1))));
+  // 힌트 숨기고 시작하기는 다음 문장에도 이어져요
+  await p.goto(`${B}?s#/lesson/${D}/compose`); await p.waitForSelector(".cp-keys button i"); await p.click("#cpHard"); assert.equal(await p.locator(".cp-h").count(), 0); await p.click("#cpNext"); await p.waitForSelector("#cpMore"); assert.equal(await p.locator(".cp-h").count(), 0); await p.click("#cpMore"); assert(await p.locator(".cp-h").count() >= 1);
   assert.deepEqual(errs, []); console.log("OK"); await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

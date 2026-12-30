@@ -37,7 +37,7 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   const D = Object.keys((await S()).lessons)[0];
   await go(`#/lesson/${D}/compose`); for (let i = 0; i < 2; i++) await p.click("#cpNext");
   await p.click(".fb-x"); await p.waitForSelector(".ls-step"); await go(`#/lesson/${D}/compose`); await p.waitForSelector("#cpNext");
-  assert.match(await p.innerText("#cp"), /^3 \/ 12/);
+  assert.match(await p.innerText("#cp"), /^3 \/ 10/);
   // 단어장 문제: 나가기가 문제 고르기로 돌아가요
   await go("#/vocab/quiz/art"); await p.getByRole("button", { name: "시작하기" }).click(); await p.waitForSelector(".quiz-card"); assert(!(await tabs()));
   await p.click(".fb-x"); await p.getByRole("button", { name: "시작하기" }).waitFor(); assert(await tabs());

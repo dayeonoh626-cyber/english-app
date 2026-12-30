@@ -33,7 +33,7 @@ for (const id of ids) {
   await p.goto(B + "?4#/lesson"); await p.waitForSelector("#lsReady:not([hidden])"); assert.equal(await p.inputValue("#lsCat"), N.cat); await shot("start");
   await p.selectOption("#lsCat", "art"); assert(await p.locator("#lsReady").isHidden()); await p.selectOption("#lsCat", N.cat);
   await p.click("#lsGo"); await p.waitForSelector(".tf-types", { timeout: 2500 }); assert.equal(await p.evaluate(() => __n), 0);
-  L = Object.values((await S()).lessons)[0]; assert.deepEqual([L.title, L.src, L.words.length, L.cat, L.passage.length, L.compose.length], ["Prepared Topic", "ai", 50, N.cat, 9, 12]); assert(L.ptitle); assert.equal(await next(), null);
+  L = Object.values((await S()).lessons)[0]; assert.deepEqual([L.title, L.src, L.words.length, L.cat, L.passage.length, L.compose.length], ["Prepared Topic", "ai", 50, N.cat, 9, 10]); assert(L.ptitle); assert.equal(await next(), null);
   // 실패하면 하루 세 번까지만 저절로
   await p.evaluate(() => { window.__fail = 1; localStorage.removeItem("mongle-next-try"); }); D = Object.keys((await S()).lessons)[0];
   for (let i = 0; i < 5; i++) { await go(`#/lesson/${D}/passage`); await p.waitForSelector(".ls-line"); await p.click("#lsNext"); await p.waitForTimeout(80); }
