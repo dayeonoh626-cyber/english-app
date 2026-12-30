@@ -16,7 +16,8 @@ const B = "http://localhost:8765/", OUT = process.argv[2];
   assert.deepEqual(size(await seed(150, day, 20, false)), [40, 24]);
   assert.deepEqual(size(await seed(60, day + 2, 50, false)), [30, 0], "nothing due: pull 30 early");
   assert.deepEqual(size(await seed(150, day, 50, true)), [20, 0]);
-  const L = await seed(150, day, 50, false); assert.deepEqual(size(L), [40, 60]); assert.equal(new Set(L.review.concat(L.again).map((w) => w.word)).size, 100);
+  const L = await seed(150, day, 50, false); assert.equal(L.review.length, 40); assert(L.again.length > 55 && L.again.length <= 60); // 새 단어와 겹치면 빠져요
+  assert.equal(new Set(L.review.concat(L.again).map((w) => w.word)).size, 40 + L.again.length);
   assert.deepEqual((await p.locator(".ls-part").allInnerTexts()).map((t) => t.split(" ")[0]), ["1부", "2부", "3부"]); await shot("home");
   await p.goto(`${B}?z#/lesson/${D}/review`); await p.click("#lsPass"); await p.waitForSelector("#lsW"); assert.match(await p.innerText("#lsNext"), /10개 확인하기 \+ 복습 12개/); await shot("words");
   await p.click("#lsNext"); await p.waitForSelector(".quiz-card"); assert.equal(await p.innerText("#fbar .fb-n"), "1 / 22");

@@ -22,7 +22,7 @@
 
   /* ================= store ================= */
   const STORE = "depth-english-v1";
-  const APP_VERSION = "v32"; // sw.js CACHE 숫자와 같이 올려요
+  const APP_VERSION = "v33"; // sw.js CACHE 숫자와 같이 올려요
   const DEFAULTS = {
     streak: { last: "", count: 0 },
     articles: {},        // id → { id, cat, level, title, genre, subtitle, paragraphs:[[[en,ko]]], created, source }
@@ -120,6 +120,7 @@
     close: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     back: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
   };
+  const koOf = (en, ko) => ko || EX_KO[en] || ""; // 예문 뜻
   const sayBtn = (text, cls = "") => `<button class="speak-btn ${cls}" data-say="${esc(text)}" aria-label="듣기">${ICON.speaker}</button>`;
   const back = (href, label) => `<a class="back" href="${href}">${ICON.back}${esc(label)}</a>`;
   const lvlTag = (n) => `<span class="lvl-tag lv${n}">L${n}</span>`;
@@ -274,7 +275,7 @@
     cleanups.forEach((f) => { try { f(); } catch (e) {} });
     cleanups = [];
     Speech.stop();
-    closeBubble(); closePanel(); document.body.classList.remove("focus");
+    closeBubble(); closePanel(); document.body.classList.remove("focus", "qpast");
     const h = location.hash.replace(/^#\/?/, "");
     const parts = h.split("/").map(decodeURIComponent);
     const tab = { "": "home", cat: "home", read: "home", import: "home", lesson: "home", vocab: "vocab", write: "write", chat: "chat", settings: "" }[parts[0]] ?? "home";
@@ -330,6 +331,38 @@
     $("#fbar .fb-x").onclick = (e) => { if (location.hash === href) { e.preventDefault(); route(); } };
   }
   const quizTop = (label, stat) => `<div class="q-top"><span class="q-label">${label}</span>${stat ? `<span class="q-stat">${stat}</span>` : ""}</div>`;
+  /* 이전 문제 다시 보기: 답한 화면을 hist에 남겨 두고, 지금 문제는 숨겨 뒀다가 그대로 이어 풀어요 (점수·복습 기록은 안 바뀌어요) */
+  function keepQ(hist, nodes) {
+    const box = document.createElement("div");
+    nodes.filter(Boolean).forEach((n) => {
+      const c = n.cloneNode(true), from = n.querySelectorAll("input");
+      c.querySelectorAll("input").forEach((x, i) => { x.setAttribute("value", from[i].value); x.disabled = true; });
+      box.append(c);
+    });
+    box.querySelectorAll(".copy, #nx, #fxNext, #fxMine, .send-btn").forEach((x) => x.remove());
+    box.querySelectorAll("button:not([data-say])").forEach((x) => (x.disabled = true));
+    box.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
+    hist.push(box.innerHTML);
+  }
+  function bindPast(hist) {
+    document.body.classList.remove("qpast");
+    if (!document.body.classList.contains("focus")) return;
+    const n = hist.length, num = $("#fbar .fb-n"); let b = $("#lsPrev"), at = n;
+    if (!b) { if (!n) return; $("#fbar .fb-x").insertAdjacentHTML("afterend", `<button class="fb-go" id="lsPrev">‹ 이전</button>`); b = $("#lsPrev"); }
+    if (b.before0 === undefined) b.before0 = b.onclick; // 첫 문제에서 누르면 원래 가던 곳(단어 목록·앞 단계)으로
+    const paint = () => { b.style.visibility = at > 0 || b.before0 ? "" : "hidden"; };
+    const open = (k) => {
+      Speech.stop(); if ($("#qPast")) $("#qPast").remove();
+      at = k; document.body.classList.toggle("qpast", k < n); paint(); num.style.visibility = k < n ? "hidden" : "";
+      if (k < n) {
+        view.insertAdjacentHTML("afterbegin", `<div id="qPast"><p class="small muted center">↩︎ ${n - k}문제 전 · 다시 보기만 해요 (점수는 그대로)</p>${hist[k]}<div class="dock"><button class="btn btn-block" id="qpNext">${k + 1 < n ? "다음 문제 ›" : "풀던 곳으로 ›"}</button></div></div>`);
+        $("#qpNext").onclick = () => open(k + 1); $("#qpNext").focus({ preventScroll: true });
+      }
+      window.scrollTo(0, 0);
+    };
+    b.onclick = () => (at > 0 ? open(at - 1) : b.before0 && b.before0());
+    num.style.visibility = ""; paint();
+  }
   const reveal = (el) => el && el.scrollIntoView({ behavior: "smooth", block: "start" });
   // 키보드가 있으면 1~4로 보기 고르기
   document.addEventListener("keydown", (e) => {
@@ -532,8 +565,8 @@
       title: read ? read.title : c.en, title_ko: read ? read.subtitle : c.ko, src: "bank", rid: read ? read.id : "", passage: read ? read.paragraphs.flat().map(([en, ko]) => ({ en, ko })) : [],
       words: mixPairs(words.map(({ word, pos, ko, example, example_ko }) => ({ word, pos, ko, example, example_ko, v: 1 }))),
       sentences: pats.map(([en, ko, pattern, explain]) => ({ en, ko, pattern, explain })),
-      expressions: shuffle(PHRASES).slice(0, LS_N.expressions / 2).flatMap((g) => fresh(g.items, (x) => x[0], seenE, 2).map(([phrase, ko, example]) => ({ phrase, ko, example, g: g.id }))),
-      upgrades: fresh(UPGRADE.flatMap((g) => g.items), (x) => x[0], seenU, LS_N.upgrades).map(([plain, ups, ko, example]) => ({ plain, ups: ups.split(/\s*·\s*/), ko, example })),
+      expressions: shuffle(PHRASES).slice(0, LS_N.expressions / 2).flatMap((g) => fresh(g.items, (x) => x[0], seenE, 2).map(([phrase, ko, example]) => ({ phrase, ko, example, example_ko: koOf(example), g: g.id }))),
+      upgrades: fresh(UPGRADE.flatMap((g) => g.items), (x) => x[0], seenU, LS_N.upgrades).map(([plain, ups, ko, example]) => ({ plain, ups: ups.split(/\s*·\s*/), ko, example, example_ko: koOf(example) })),
       prompt: q.replace("{en}", c.en), prompt_ko: qKo.replace("{ko}", c.ko), model: LESSON_BANK.models[qi].replace("{en}", c.en),
     };
   }
@@ -719,7 +752,7 @@
       bindWordRows($("#lsW"), part); bindPlayAll($("#lsPlay"), part, $("#lsW")); Speech.preload(part.flatMap((w) => [w.word, w.example]));
       $("#lsSkip").onclick = () => { part.forEach((w) => { if (!S.srs[norm(w.word)]) trackWord(w, L.cat); }); go(); };
       const label = last ? after : `다음 단어 ${at + 2}/${sets}`;
-      $("#lsNext").onclick = () => { window.scrollTo(0, 0); checking = true; drill(L, day, frame, weave(shuffle(part).map((word) => ({ word })), old.map((word) => ({ word, turn: word.t, rev: 1 }))), { title: dt, label, onEnd: go }); };
+      $("#lsNext").onclick = () => { window.scrollTo(0, 0); checking = true; drill(L, day, frame, weave(shuffle(part).map((word) => ({ word })), old.map((word) => ({ word, turn: word.t, rev: 1 }))), { title: dt, label, onEnd: go, list: () => { route(); window.scrollTo(0, 0); } }); };
     } else if (step === "review") {
       drill(L, day, frame, L.review.map((word) => ({ word, turn: word.t })), { title: "🔁 지난 단어 복습", label: after, onEnd: next });
     } else if (step === "fix") {
@@ -743,7 +776,7 @@
     } else if (step === "expressions") {
       frame("💎 오늘의 표현", "토론에서 바로 꺼내 쓸 표현과, 쉬운 말을 대신할 고급 표현이에요.", `
         <div class="section-title">토론 표현</div>
-        <div class="card up-card">${L.expressions.map((x) => `<div class="up-item"><div class="ph-top"><b>${esc(x.phrase)}</b><button class="mini-btn" data-note="${esc(x.phrase)}" data-why="${esc(x.ko)}">+ 노트</button></div><div class="small muted">${esc(x.ko)}</div>${x.example ? `<div class="ph-ex">${esc(x.example)} <button class="mini-btn" data-say="${esc(x.example)}">🔊</button> ${keepBtn(x.example, x.example_ko, 1)}</div>` : ""}${x.example_ko ? `<div class="small muted">${esc(x.example_ko)}</div>` : ""}</div>`).join("")}</div>
+        <div class="card up-card">${L.expressions.map((x) => `<div class="up-item"><div class="ph-top"><b>${esc(x.phrase)}</b><button class="mini-btn" data-note="${esc(x.phrase)}" data-why="${esc(x.ko)}">+ 노트</button></div><div class="small muted">${esc(x.ko)}</div>${x.example ? `<div class="ph-ex">${esc(x.example)} <button class="mini-btn" data-say="${esc(x.example)}">🔊</button> ${keepBtn(x.example, koOf(x.example, x.example_ko), 1)}</div>` : ""}${koOf(x.example, x.example_ko) ? `<div class="small muted">${esc(koOf(x.example, x.example_ko))}</div>` : ""}</div>`).join("")}</div>
         <div class="section-title">쉬운 말 → 고급 표현</div>
         <div class="card up-card">${L.upgrades.map((x) => upItemHtml(x.plain, x.ups, x.ko || "", x.example, x.example_ko)).join("")}</div>`, after);
       bindNoteBtns(view, src);
@@ -907,16 +940,16 @@
     const pr = pairOf(v.word);
     if (pr) { // 짝꿍 표현: 함께 쓰는 단어 하나만 비워요
       const text = pr.example.replace(new RegExp(pr.word, "i"), (m) => m.replace(new RegExp("\\b" + pr.gap + "\\b", "i"), "_____"));
-      const type = turn > 1 && turn % 2 === 0, base = { gl: PAIR_KO, info: `${pr.ko} · ${pr.example}`, say: pr.example, show: pr.word, right: pr.gap };
+      const type = turn > 1 && turn % 2 === 0, base = { gl: PAIR_KO, info: pr.ko, ex: pr.example, exKo: pr.example_ko, say: pr.example, show: pr.word, right: pr.gap };
       const html = `<div class="q-sent">${esc(text)}</div><div class="center small muted" style="margin-top:6px">${esc(pr.ko)}</div>`;
       return type ? { ...base, type: { word: pr.gap }, label: "🤝 짝꿍 단어를 직접 써 보세요", html: html + `<div class="center q-hint">${esc(pr.gap.replace(/[A-Za-z]/g, (ch, k) => (k ? "_" : ch)).split("").join(" "))}</div>` }
         : { ...base, label: "🤝 함께 쓰는 짝꿍 단어는?", html, opts: shuffle([pr.gap, ...pr.wrong]) };
     }
-    const bl = blankOf(v.example, v.word), way = turn < 2 ? (turn || !bl ? "ko" : "blank") : turn % 2 ? "en" : "type", info = v.ko + (v.example ? " · " + v.example : ""), say = v.example || v.word;
-    if (way === "en") return { gl: Object.fromEntries(pool.map((x) => [x.ko, x.word])), label: "이 단어의 뜻은?", html: `<div class="q-word">${esc(v.word)}</div>`, right: v.ko, show: v.word, opts: four(v.ko, pool.map((x) => x.ko)), info, say };
-    if (way === "type") return { type: v, label: "뜻에 맞는 단어를 직접 써 보세요", html: `<div class="q-word ko">${esc(v.ko)}</div>${bl ? `<div class="q-sent small">${esc(bl.text)}</div>` : ""}<div class="center q-hint">${esc(v.word.replace(/[A-Za-z]/g, (ch, k) => (k ? "_" : ch)).split("").join(" "))}</div>`, right: v.word, info, say };
+    const bl = blankOf(v.example, v.word), way = turn < 2 ? (turn || !bl ? "ko" : "blank") : turn % 2 ? "en" : "type", info = v.ko, ex = v.example || "", exKo = koOf(v.example, v.example_ko), say = v.example || v.word;
+    if (way === "en") return { gl: Object.fromEntries(pool.map((x) => [x.ko, x.word])), label: "이 단어의 뜻은?", html: `<div class="q-word">${esc(v.word)}</div>`, right: v.ko, show: v.word, opts: four(v.ko, pool.map((x) => x.ko)), info, ex, exKo, say };
+    if (way === "type") return { type: v, label: "뜻에 맞는 단어를 직접 써 보세요", html: `<div class="q-word ko">${esc(v.ko)}</div>${bl ? `<div class="q-sent small">${esc(bl.text)}</div>` : ""}<div class="center q-hint">${esc(v.word.replace(/[A-Za-z]/g, (ch, k) => (k ? "_" : ch)).split("").join(" "))}</div>`, right: v.word, info, ex, exKo, say };
     return { gl: Object.fromEntries(pool.concat(v).map((x) => [x.word, x.ko])), label: way === "blank" ? "빈칸에 알맞은 단어는?" : "이 뜻의 단어는?", html: way === "blank" ? `<div class="q-sent">${esc(bl.text)}</div><div class="center small muted" style="margin-top:6px">${esc(v.example_ko || v.ko)}</div>` : `<div class="q-word ko">${esc(v.ko)}</div>`,
-      right: v.word, opts: four(v.word, pool.map((x) => x.word)), info, say };
+      right: v.word, opts: four(v.word, pool.map((x) => x.word)), info, ex, exKo, say };
   }
   /* 헷갈리는 문법 섞어 풀기: 첨삭에서 자주 틀린 유형을 더 많이, 같은 유형이 잇달아 나오지 않게 */
   const GTYPES = [...new Set(GRAMMAR.map((g) => g.type))];
@@ -942,7 +975,7 @@
     }
     return out;
   }
-  const gramQ = (g) => { const full = g.q.replace("___ ", g.right === "∅" ? "" : g.right + " ").replace("___", g.right).replace(/^./, (c) => c.toUpperCase()); return { g: g.id, label: `🔀 ${g.type} · 빈칸에 알맞은 것은?`, html: `<div class="q-sent">${esc(g.q.replace("___", "_____"))}</div>${g.right === "∅" || g.wrong.includes("∅") ? `<div class="center small muted" style="margin-top:6px">∅ = 아무것도 안 써요</div>` : ""}`, right: g.right, show: full, opts: shuffle([g.right, ...g.wrong]), info: g.why, say: full }; };
+  const gramQ = (g) => { const full = g.q.replace("___ ", g.right === "∅" ? "" : g.right + " ").replace("___", g.right).replace(/^./, (c) => c.toUpperCase()); return { g: g.id, label: `🔀 ${g.type} · 빈칸에 알맞은 것은?`, html: `<div class="q-sent">${esc(g.q.replace("___", "_____"))}</div>${g.right === "∅" || g.wrong.includes("∅") ? `<div class="center small muted" style="margin-top:6px">∅ = 아무것도 안 써요</div>` : ""}`, right: g.right, show: full, opts: shuffle([g.right, ...g.wrong]), info: g.why, exKo: koOf(full), say: full }; };
   function mixView() {
     const frame = (title, desc, body, label) => {
       view.innerHTML = `<div class="page-head"><h1>${title}</h1><p>${desc}</p></div>${body}${label ? `<div class="dock"><button class="btn btn-block" id="lsNext">${label}</button></div>` : ""}`;
@@ -957,8 +990,8 @@
     // 오늘 틀린 단어를 먼저 넣고 나머지를 채워요
     shuffle(L.words).sort((a, b) => (miss[norm(b.word)] || 0) - (miss[norm(a.word)] || 0)).slice(0, nw).forEach((word, n) => qs.push({ word, turn: miss[norm(word.word)] || n % 2 ? 2 : 1 })); // 틀렸던 단어는 꼭 직접 쓰기
     gramPick(ng).forEach((g) => qs.push(gramQ(g)));
-    shuffle(L.expressions).slice(0, ne).forEach((x) => qs.push({ gl: Object.fromEntries(more("expressions").map((y) => [y.phrase, y.ko])), label: "이 뜻의 표현은?", html: `<div class="q-word ko">${esc(x.ko)}</div>`, right: x.phrase, opts: four(x.phrase, more("expressions").filter((y) => !x.g || y.g !== x.g).map((y) => y.phrase)), info: x.example || "", say: x.example || x.phrase }));
-    shuffle(L.upgrades).slice(0, nu).forEach((x) => qs.push({ gl: Object.fromEntries(more("upgrades").map((y) => [y.ups[0], (y.ko || y.plain).split(/ [—–-] |[.;]/)[0]])), label: "더 고급스럽게 바꾸면?", html: `<div class="q-word">${esc(x.plain)}</div>`, right: x.ups[0], opts: four(x.ups[0], more("upgrades").map((y) => y.ups[0])), info: x.ko || "", say: x.example || x.ups[0] }));
+    shuffle(L.expressions).slice(0, ne).forEach((x) => qs.push({ gl: Object.fromEntries(more("expressions").map((y) => [y.phrase, y.ko])), label: "이 뜻의 표현은?", html: `<div class="q-word ko">${esc(x.ko)}</div>`, right: x.phrase, opts: four(x.phrase, more("expressions").filter((y) => !x.g || y.g !== x.g).map((y) => y.phrase)), info: x.ko || "", ex: x.example || "", exKo: koOf(x.example, x.example_ko), say: x.example || x.phrase }));
+    shuffle(L.upgrades).slice(0, nu).forEach((x) => qs.push({ gl: Object.fromEntries(more("upgrades").map((y) => [y.ups[0], (y.ko || y.plain).split(/ [—–-] |[.;]/)[0]])), label: "더 고급스럽게 바꾸면?", html: `<div class="q-word">${esc(x.plain)}</div>`, right: x.ups[0], opts: four(x.ups[0], more("upgrades").map((y) => y.ups[0])), info: x.ko || "", ex: x.example || "", exKo: koOf(x.example, x.example_ko), say: x.example || x.ups[0] }));
     shuffle(L.sentences).slice(0, ns).forEach((x) => qs.push({ label: "순서대로 눌러 문장을 완성하세요", html: `<div class="q-sent" style="font-family:inherit">${esc(x.ko)}</div>`, order: chunkUp(x.en), right: x.en, info: x.pattern || "", say: x.en }));
     drill(L, day, frame, qs, { title: "🧩 확인 퀴즈", label: after, onEnd: next, onScore: (sc, n) => { const cur = S.lessons[day]; if (cur) { cur.score = [sc, n]; save(); } }, again: () => lessonQuiz(L, day, frame, next, after) });
   }
@@ -966,8 +999,11 @@
   // 풀다 나가도 이어서: 남은 문제를 이 기기에 적어 둬요 (한 번에 하나)
   const DRILL = "mongle-drill", drillKey = (L, day, title) => `${day}|${L.created}|${title}`;
   function drillSaved(L, day, title) { try { const d = JSON.parse(localStorage[DRILL]); return d.key === drillKey(L, day, title) ? d : null; } catch (e) { return null; } }
-  function drill(L, day, frame, items, { title, label, onEnd, onScore, again }) {
-    const old = drillSaved(L, day, title);
+  let drillPast = { key: "", list: [] }; // 단어 목록에 다녀와도 이전 문제가 남아 있게
+  function drill(L, day, frame, items, { title, label, onEnd, onScore, again, list }) {
+    const old = drillSaved(L, day, title), key = drillKey(L, day, title);
+    if (!old || drillPast.key !== key) drillPast = { key, list: [] };
+    const hist = drillPast.list;
     const queue = old ? old.queue : items.map((it, n) => ({ n, it, need: 0, first: true, turn: it.turn || 0 })), total = old ? old.total : items.length;
     const pool = L.words.concat(L.review || [], L.again || []);
     let score = old ? old.score : 0, done = old ? old.done : 0;
@@ -982,6 +1018,7 @@
         frame(title, missed.size ? `틀린 ${missed.size}문제도 다시 풀어서 다 맞혔어요.` : "한 번에 다 맞혔어요!", `<div class="card center"><div style="font-size:44px">${pct >= 0.9 ? "🏆" : pct >= 0.7 ? "✨" : "💪"}</div><div class="score-big">${score} / ${total}</div><div class="small muted">첫 번째 답 기준</div>${again ? `<button class="btn btn-ghost btn-sm" id="lsAgain" style="margin-top:12px">다시 풀기</button>` : ""}</div>`, label);
         $("#lsNext").onclick = () => onEnd();
         if (again) $("#lsAgain").onclick = again;
+        bindPast(hist);
         return;
       }
       const slot = queue.shift(), q = slot.it.word ? wordQ(slot.it.word, pool, slot.turn) : slot.it;
@@ -992,6 +1029,8 @@
       const at = Math.min(done + (slot.first ? 1 : 0), total);
       $("#fbar .fb-title").textContent = title; $("#fbar .fb-n").textContent = `${at} / ${total}`;
       $("#fbar .prog i").style.width = (done / total) * 100 + "%"; $("#fbar .prog").setAttribute("aria-valuenow", Math.round((done / total) * 100));
+      bindPast(hist);
+      if (list) { $("#fb").insertAdjacentHTML("beforebegin", `<button class="link-btn" id="qList" style="display:block;margin:12px auto 0">📖 단어 목록 보기</button>`); $("#qList").onclick = list; }
       const answer = (ok) => {
         const w = slot.it.word;
         if (slot.first) { done++; if (ok) score++; if (w) { recordWord(Object.assign({ cat: L.cat }, w), ok); trackWord(w, L.cat); } if (slot.it.g) { const s = S.vstats[slot.it.g] || [0, 0]; s[ok ? 0 : 1]++; S.vstats[slot.it.g] = s; save(); } }
@@ -1005,11 +1044,12 @@
         keep();
         const copy = ok || q.order || q.right === "∅" ? "" : slot.it.g ? q.right : q.show || q.right; // 문장 순서 문제는 길어서 빼요
         $("#fb").innerHTML = `<div class="q-fb ${ok ? "ok" : "ng"}"><div class="q-fb-t">${ok ? (slot.need ? "맞았어요! 한 번만 더 나올게요" : "정답이에요! 👏") : "아쉬워요. 잠시 뒤에 다시 나와요"}</div>
-          <div class="row" style="gap:8px"><b class="q-ans">${esc(q.show || q.right)}</b>${sayBtn(q.say, "sm")}</div><div class="small">${esc(q.info)}</div>
+          <div class="row" style="gap:8px"><b class="q-ans">${esc(q.show || q.right)}</b>${sayBtn(q.say, "sm")}</div>${q.g && q.exKo ? `<div class="wr-exko">${esc(q.exKo)}</div>` : ""}<div class="small">${esc(q.info)}</div>${q.g ? "" : `${q.ex ? `<div class="wr-ex">${esc(q.ex)}</div>` : ""}${q.exKo ? `<div class="wr-exko">${esc(q.exKo)}</div>` : ""}`}
           ${copy ? copyHtml(!queue.length) : `<button class="btn btn-block" id="nx" style="margin-top:12px">${queue.length ? "다음 문제" : "결과 보기"}</button>`}</div>`;
         $("#nx").onclick = show;
         const sw = slot.it.word; sayAnswer(sw ? wordSay(sw.word, sw.example) : q.say);
         if (q.gl) glossOpts((b) => q.gl[b.dataset.w]);
+        keepQ(hist, [$(".quiz-card"), $(".choices") || $("#lsBuilt") || $("#sp").parentNode, $("#fb")]);
         if (copy) bindCopy(copy, show, !!q.type); else $("#nx").focus({ preventScroll: true });
       };
       if (q.type) {
@@ -1183,9 +1223,9 @@
     return out;
   }
   const fixDue = () => fixItems().filter((f) => f.sent && f.ok < 2 && f.due <= Date.now()).sort((a, b) => a.due - b.due);
-  function fixRun(root, ids, { onEnd, endLabel, at = 0 }) {
+  function fixRun(root, ids, { onEnd, endLabel, at = 0, hist = [] }) {
     const f = fixItems().find((y) => y.id === ids[at]), last = at + 1 >= ids.length;
-    const go = () => (last ? onEnd() : (fixRun(root, ids, { onEnd, endLabel, at: at + 1 }), window.scrollTo(0, 0)));
+    const go = () => (last ? onEnd() : (fixRun(root, ids, { onEnd, endLabel, at: at + 1, hist }), window.scrollTo(0, 0)));
     if (!f || !f.sent) return go(); // 그 사이 지운 글
     const p = wordAt(f.sent, f.x.wrong);
     root.innerHTML = `<div class="small muted" style="margin:0 2px 8px">${at + 1} / ${ids.length}</div>
@@ -1193,6 +1233,7 @@
         <div class="small muted">힌트: ${esc(gramType(f.x))}</div>
         <div class="answer-box spell"><input id="fxIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="색칠한 부분만 고쳐 쓰기" /><button class="send-btn" id="fxGo" aria-label="확인">${ICON.send}</button></div>
         <button class="link-btn" id="fxNo">모르겠어요</button><div id="fxOut"></div></div>`;
+    bindPast(hist);
     const cl = (t) => norm(t).replace(/’/g, "'").replace(/[^a-z0-9' ]/g, " ").replace(/\s+/g, " ").trim();
     const day0 = new Date().setHours(0, 0, 0, 0);
     const mark = (ok) => { S.fixes[f.id] = ok ? [f.ok + 1, day0 + 7 * 864e5] : [0, day0 + 864e5]; save(); };
@@ -1203,6 +1244,7 @@
       $("#fxOut").innerHTML = `<div class="q-fb ${ok ? "ok" : "ng"}"><div class="q-fb-t">${ok ? "맞아요! 이제 내 거예요 👏" : "이렇게 고쳐요 · 내일 다시 나와요"}</div><b class="q-ans">${esc(f.x.right)}</b><div class="small">${esc(f.x.reason || "")}</div>
         ${!ok && t ? `<button class="link-btn" id="fxMine">내 답도 같은 뜻으로 맞아요</button>` : ""}<button class="btn btn-block" id="fxNext" style="margin-top:10px">${last ? endLabel : "다음"}</button></div>`;
       if ($("#fxMine")) $("#fxMine").onclick = (e) => { mark(true); e.currentTarget.textContent = "✓ 맞은 걸로 바꿨어요"; e.currentTarget.disabled = true; };
+      keepQ(hist, [$(".card", root)]);
       $("#fxNext").onclick = () => { Speech.stop(); go(); }; $("#fxNext").focus();
       sayAnswer(full);
     };
@@ -1214,7 +1256,8 @@
     if (sub === "mix") return mixView();
     const all = fixItems(), due = fixDue(), by = {};
     if (sub === "drill" && due.length) {
-      view.innerHTML = `${back("#/write/mistakes", "내 실수 노트")}<div class="page-head"><h1>🩹 다시 고치기</h1><p>색칠한 부분을 바르게 고쳐 보세요</p></div><div id="fx"></div>`;
+      view.innerHTML = `<div class="page-head"><h1>🩹 다시 고치기</h1><p>색칠한 부분을 바르게 고쳐 보세요</p></div><div id="fx"></div>`;
+      focusBar("#/write/mistakes", "내 실수 노트", 0, "", "🩹 다시 고치기");
       return fixRun($("#fx"), due.slice(0, 20).map((f) => f.id), { endLabel: "마치기", onEnd: () => { studied(); location.hash = "#/write/mistakes"; } });
     }
     all.forEach((f) => { const t = gramType(f.x); (by[t] = by[t] || []).push(f); });
@@ -1725,13 +1768,16 @@
         if (S.settings.showKw && readerRefresh) readerRefresh(); // 본문에 핵심 어휘 밑줄 다시 그리기
       }
       if (t === "vocab") {
+        // 예문은 글에 나온 문장이라 글의 해석을 가져와요
+        const flat = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+        an.vocab.forEach((v) => { const e = flat(v.example), hit = e.length > 12 && sentsOf(a).find((x) => flat(x.en).includes(e) || e.includes(flat(x.en))); if (!v.example_ko && hit) v.example_ko = hit.ko; });
         pb.innerHTML = `<p class="small muted" style="margin-bottom:10px">이 글에서 자동으로 뽑은 핵심 어휘 ${an.vocab.length}개</p>` +
           an.vocab.map((v) => {
             const k = String(v.word).toLowerCase();
             return `<div class="kv"><div class="kv-top"><b>${esc(v.word)}</b> <span class="bb-pos">${esc(v.pos)}</span>${sayBtn(v.word, "sm")}<button class="mini-btn kv-save" data-k="${esc(k)}">${S.saved[k] ? "★" : "☆"}</button></div>
-              <div class="kv-ko">${esc(v.ko)}</div><div class="kv-def">${esc(v.def)}</div><div class="kv-ex">“${esc(v.example)}”</div></div>`;
+              <div class="kv-ko">${esc(v.ko)}</div><div class="kv-def">${esc(v.def)}</div><div class="kv-ex">“${esc(v.example)}”</div>${v.example_ko ? `<div class="wr-exko">${esc(v.example_ko)}</div>` : ""}</div>`;
           }).join("") + `<button class="btn btn-ghost btn-sm btn-block" id="saveAll" style="margin-top:10px">☆ 모두 단어장에 저장</button>`;
-        const saveV = (v) => { const k = String(v.word).toLowerCase(); if (!S.saved[k]) S.saved[k] = { word: v.word, pos: v.pos, ko: v.ko, def: v.def, example: v.example, cat: a.cat, src: a.id, date: Date.now(), box: 0, due: 0 }; };
+        const saveV = (v) => { const k = String(v.word).toLowerCase(); if (!S.saved[k]) S.saved[k] = { word: v.word, pos: v.pos, ko: v.ko, def: v.def, example: v.example, example_ko: v.example_ko || "", cat: a.cat, src: a.id, date: Date.now(), box: 0, due: 0 }; };
         $$(".kv-save", pb).forEach((b) => (b.onclick = () => {
           const v = an.vocab.find((x) => String(x.word).toLowerCase() === b.dataset.k);
           if (S.saved[b.dataset.k]) { unsave(b.dataset.k); b.textContent = "☆"; } else { saveV(v); b.textContent = "★"; }
@@ -2138,7 +2184,7 @@
       const k = word.toLowerCase();
       if (seen.has(k)) return;
       seen.add(k);
-      list.push({ word, pos, ko, example, example_ko: example_ko || "", sub: si, cat: id });
+      list.push({ word, pos, ko, example, example_ko: koOf(example, example_ko), sub: si, cat: id });
     }));
     (S.extraVocab[id] || []).forEach((w) => { const k = w.word.toLowerCase(); if (!seen.has(k)) { seen.add(k); list.push(Object.assign({ sub: -1, cat: id }, w)); } });
     return (vocabCache[id] = { subs, list });
@@ -2255,8 +2301,8 @@
     return `<div class="wr" data-k="${esc(k)}">
       <div class="wr-top"><b>${esc(v.word)}</b><span class="bb-pos" style="white-space:nowrap">${pairOf(v.word) ? "짝꿍" : esc(v.pos || "")}</span>${mastered(v.word) ? `<span class="mst" title="문제에서 익힌 단어">✓</span>` : ""}<span style="flex:1"></span><a class="wr-go" href="#/vocab/word/${esc(v.cat || "-")}/${encodeURIComponent(v.word)}" title="이 단어로 글 읽고 토론하기">📰<span class="wg-t"> 글·토론</span></a>${sayBtn(v.word, "sm")}<button class="star ${S.saved[k] ? "on" : ""}" aria-label="저장">${S.saved[k] ? "★" : "☆"}</button></div>
       <div class="wr-ko">${esc(v.ko)}</div>
-      ${v.example ? `<div class="wr-ex">${esc(v.example)} <button class="mini-btn" data-say="${esc(v.example)}">🔊</button> ${keepBtn(v.example, v.example_ko, 1)}</div>` : ""}
-      ${v.example_ko ? `<div class="wr-exko">${esc(v.example_ko)}</div>` : ""}
+      ${v.example ? `<div class="wr-ex">${esc(v.example)} <button class="mini-btn" data-say="${esc(v.example)}">🔊</button> ${keepBtn(v.example, koOf(v.example, v.example_ko), 1)}</div>` : ""}
+      ${koOf(v.example, v.example_ko) ? `<div class="wr-exko">${esc(koOf(v.example, v.example_ko))}</div>` : ""}
       ${v.nuance ? `<div class="ls-tip">💡 ${esc(v.nuance)}</div>` : ""}
       ${c ? `<div class="wr-cat">${c.icon} ${esc(c.ko)}</div>` : ""}
     </div>`;
@@ -2391,6 +2437,7 @@
     });
     shuffleInPlace(qs); Speech.preload(qs.flatMap((q) => [q.v.word, q.v.example]));
     let i = 0, score = 0;
+    const hist = [];
     const wrong = [], total = qs.length; // 틀린 문제는 뒤에 다시 끼워 넣어요 (점수는 첫 답만)
     function distractors(v, key) {
       const samePos = dist.filter((x) => x.word !== v.word && x[key] !== v[key] && (x.pos || "") === (v.pos || ""));
@@ -2420,6 +2467,7 @@
       const nth = qs.slice(0, i + 1).filter((x) => !x.retry).length; // 다시 나온 문제는 세지 않아요
       focusBar(location.hash, "문제 고르기", (nth - (retry ? 0 : 1)) / total * 100, `${nth} / ${total}`, "🧩 단어 문제");
       view.innerHTML = `<div class="quiz-card">${prompt}</div>${body}<div id="fb" class="fb" aria-live="polite"></div>`;
+      bindPast(hist);
       const answer = (ok, picked) => {
         if (!retry) { if (ok) score++; else wrong.push(v); recordWord(v, ok); }
         if (!ok) qs.splice(Math.min(i + 4, qs.length), 0, { v, m, bl, retry: true });
@@ -2428,12 +2476,13 @@
         $("#fb").innerHTML = `<div class="q-fb ${ok ? "ok" : "ng"}">
           <div class="q-fb-t">${ok ? "정답이에요! 👏" : "아쉬워요 · 내 단어장에 담았어요"}</div>
           <div class="row" style="gap:8px"><b class="q-ans">${esc(v.word)}</b><span class="bb-pos">${esc(v.pos || "")}</span>${sayBtn(v.word, "sm")}<span class="q-ko">${esc(v.ko)}</span></div>
-          ${v.example ? `<div class="wr-ex">${esc(v.example)}</div>` : ""}${v.example_ko ? `<div class="wr-exko">${esc(v.example_ko)}</div>` : ""}
+          ${v.example ? `<div class="wr-ex">${esc(v.example)}</div>` : ""}${koOf(v.example, v.example_ko) ? `<div class="wr-exko">${esc(koOf(v.example, v.example_ko))}</div>` : ""}
           ${ok ? `<button class="btn btn-block" id="nx" style="margin-top:12px">${i + 1 < qs.length ? "다음 문제" : "결과 보기"}</button>` : copyHtml(i + 1 >= qs.length)}</div>`;
         const next = () => { i++; show(); };
         $("#nx").onclick = next;
         glossOpts((b) => { const x = dist.concat(v).find((y) => y.word === b.dataset.w); return x && (m === "ko" ? x.word : x.ko); });
         sayAnswer(wordSay(v.word, v.example));
+        keepQ(hist, [$(".quiz-card"), $(".choices") || $("#sp").parentNode, $("#fb")]);
         if (ok) $("#nx").focus({ preventScroll: true }); else bindCopy(v.word, next, m === "spell");
       };
       $$(".choices button").forEach((b) => (b.onclick = () => answer(b.dataset.w === v.word, b.dataset.w)));
@@ -2447,7 +2496,7 @@
       }
     }
     function finish() {
-      studied(); document.body.classList.remove("focus");
+      studied(); document.body.classList.remove("focus", "qpast");
       const pct = Math.round((score / total) * 100);
       view.innerHTML = `
         <div class="page-head"><h1>결과</h1></div>
@@ -2488,7 +2537,7 @@
         <div class="flash" id="fc">
           <div class="fl-word">${esc(w.word)}</div><div class="fl-pos">${esc(w.pos || "")}</div>
           <div class="row" style="justify-content:center">${sayBtn(w.word)}</div>
-          <div class="fl-back hidden"><div class="fl-ko">${esc(w.ko)}</div>${w.def ? `<div class="small muted">${esc(w.def)}</div>` : ""}${w.example ? `<div class="fl-ex">${esc(w.example)}</div>` : ""}${w.example_ko ? `<div class="small muted">${esc(w.example_ko)}</div>` : ""}</div>
+          <div class="fl-back hidden"><div class="fl-ko">${esc(w.ko)}</div>${w.def ? `<div class="small muted">${esc(w.def)}</div>` : ""}${w.example ? `<div class="fl-ex">${esc(w.example)}</div>` : ""}${koOf(w.example, w.example_ko) ? `<div class="small muted">${esc(koOf(w.example, w.example_ko))}</div>` : ""}</div>
           <button class="btn btn-ghost btn-block" id="flip" style="margin-top:16px">뜻 보기</button>
           <div class="grid-2 hidden" id="judge" style="margin-top:16px"><button class="btn btn-ghost" id="no">😵 몰랐어요</button><button class="btn" id="yes">😎 알았어요</button></div>
         </div>`;
@@ -2621,6 +2670,7 @@
 
   /* ---------- Expression Upgrade: 쉬운 말 → 학술·전문 용어 ---------- */
   function upItemHtml(plain, ups, ko, ex, exKo) {
+    exKo = koOf(ex, exKo);
     const list = Array.isArray(ups) ? ups : String(ups).split(/\s*·\s*/);
     return `<div class="up-item">
       <div class="up-row"><span class="up-plain">${esc(plain)}</span><span class="up-arrow">→</span><span class="up-ups">${list.map((u) => `<b>${esc(u)}</b>`).join("")}</span><button class="mini-btn up-note" data-note="${esc(list[0])}" data-why="${esc(plain + " → " + list.join(", ") + " · " + ko)}">+ 노트</button></div>
@@ -2851,7 +2901,7 @@
   function phrasesView() {
     view.innerHTML = `${exprHead("phrases", "토론과 학술 글쓰기에서 바로 쓰는 표현")}
       ${PHRASES.map((g) => `<details class="card phrase-group"><summary>${g.icon} ${esc(g.title)} <span class="small muted">${g.items.length}</span></summary>
-        ${g.items.map(([p, ko, ex]) => `<div class="ph"><div class="ph-top"><b>${esc(p)}</b><button class="mini-btn" data-note="${esc(p)}" data-why="${esc(ko)}">+ 노트</button></div><div class="small muted">${esc(ko)}</div><div class="ph-ex">${esc(ex)} <button class="mini-btn" data-say="${esc(ex)}">🔊</button> ${keepBtn(ex, "", 1)}</div></div>`).join("")}
+        ${g.items.map(([p, ko, ex]) => `<div class="ph"><div class="ph-top"><b>${esc(p)}</b><button class="mini-btn" data-note="${esc(p)}" data-why="${esc(ko)}">+ 노트</button></div><div class="small muted">${esc(ko)}</div><div class="ph-ex">${esc(ex)} <button class="mini-btn" data-say="${esc(ex)}">🔊</button> ${keepBtn(ex, koOf(ex), 1)}</div>${koOf(ex) ? `<div class="small muted">${esc(koOf(ex))}</div>` : ""}</div>`).join("")}
       </details>`).join("")}`;
     bindNoteBtns(view, "표현 모음");
   }

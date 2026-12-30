@@ -26,6 +26,9 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   }
   assert(art >= 10, "weighted " + art);
   // 짝꿍 문제: 보기 문제 → 틀리면 다시, 직접 쓰기
+  // 예문마다 뜻: 표현 모음
+  await go("#/write/phrases"); assert(await p.evaluate(() => { const x = [...document.querySelectorAll(".ph-ex")]; return x.length > 40 && x.every((e) => /[가-힣]/.test(e.nextElementSibling?.textContent || "")); }), "phrase examples have meanings");
+  await go(`#/lesson/${D}/expressions`); assert.equal(await p.locator(".ph-ex + .small").count(), 24);
   await go(`#/lesson/${D}/words`); await p.waitForSelector(".wr"); assert.equal(await p.locator(".wr .bb-pos", { hasText: "짝꿍" }).count(), 2); await p.locator(".wr .bb-pos", { hasText: "짝꿍" }).first().scrollIntoViewIfNeeded(); await shot("words");
   await p.click("#lsNext"); let typed = 0, choice = 0, k = 0;
   for (; k < 80; k++) {

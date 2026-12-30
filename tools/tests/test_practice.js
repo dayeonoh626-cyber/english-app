@@ -34,7 +34,7 @@ const { chromium } = require("playwright"), assert = require("assert"), B = "htt
   s = await S(); assert.deepEqual([s.srs.iconography.b, s.srs.iconography.d], [1, day + 3]); assert(!s.srs.zeitgeisty, "graduated"); assert.equal(s.srs.chiaroscuro.d, day + 5, "pulled early: schedule unchanged");
   await p.click("#lsNext");
   // 실수 고치기: 하나 맞히고 하나 틀리기
-  await p.waitForSelector("#fxIn"); await p.fill("#fxIn", "say"); await p.click("#fxGo"); await shot("fix"); assert.equal(await p.locator(".q-fb.ok").count(), 1); await p.click("#fxNext");
+  await p.waitForSelector("#fxIn"); await p.fill("#fxIn", "say"); await p.click("#fxGo"); await shot("fix"); assert.equal(await p.locator(".q-fb.ok").count(), 1); await p.click("#fxNext"); await p.click("#lsPrev"); assert.equal(await p.inputValue("#qPast input"), "say"); await p.click("#qpNext");
   await p.click("#fxNo"); await p.click("#fxNext");
   s = await S(); assert.deepEqual(Object.values(s.fixes).map((f) => f[0]).sort(), [0, 1]);
   // 단어를 건너뛰어도 내일 확인에 들어가요

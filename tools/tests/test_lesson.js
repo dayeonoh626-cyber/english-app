@@ -57,8 +57,8 @@ const LESSON = {
         assert.equal(await pg.locator(".choices button").count(), 4);
         const pick = await pg.evaluate(([L, wrongOne]) => {
           const card = document.querySelector(".quiz-card").innerText, bs = [...document.querySelectorAll(".choices button")];
-          const W = L.words.concat(L.review || []);
-          const good = (o) => W.some((w) => (w.word === o && (card.includes(w.ko) || w.example.split(new RegExp(w.word.slice(0, -1) + "\\w*", "i")).some((f) => f.trim().length > 8 && card.includes(f.trim())))) || (w.ko === o && card.includes(w.word)))
+          const W = L.words.concat(L.review || []), sq = (x) => x.trim().replace(/\s+/g, " "), lines = card.split("\n").map(sq);
+          const good = (o) => W.some((w) => (w.word === o && (lines.includes(sq(w.ko)) || w.example.split(new RegExp(w.word.slice(0, -1) + "\\w*", "i")).some((f) => f.trim().length > 8 && card.includes(f.trim())))) || (w.ko === o && lines.includes(sq(w.word))))
             || L.expressions.some((x) => x.phrase === o && card.includes(x.ko)) || L.upgrades.some((x) => x.ups[0] === o && card.split("\n").includes(x.plain));
           const pq = window.PAIRS.find((x) => card.includes("짝꿍") && card.split("\n").some((l) => l.trim() === x.ko)), gq = window.GRAMMAR.find((x) => card.includes("🔀") && card.includes(x.q.replace("___", "_____"))), fixed = pq ? pq.gap : gq && gq.right;
           if (fixed) { const k = bs.findIndex((b) => b.dataset.w === fixed); if (k < 0) throw new Error("no answer: " + card); return wrongOne ? (k + 1) % 4 : k; }
@@ -68,7 +68,7 @@ const LESSON = {
       }
       if (seen === 1) await pg.click("#nx"); else await pg.evaluate(() => document.querySelector("#nx").click()); // 한 번은 진짜 클릭으로
     }
-    assert(retries >= 2, "wrong answer must come back twice"); assert(seen >= n + 2 && seen < 200);
+    assert(retries >= 2, "wrong answer must come back twice"); assert(seen >= n + 2 && seen < 200, `seen ${seen} of ${n}`);
     return seen;
   };
   const run = async (name, vp, ai) => {

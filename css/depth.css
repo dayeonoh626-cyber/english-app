@@ -610,3 +610,9 @@ body { word-break: keep-all; overflow-wrap: break-word; } /* 한글이 단어 �
 .fb-go { flex: none; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 13px; font-weight: 700; color: var(--ink); }
 .fb-n + .fb-go { margin-left: 4px; }
 .fb-go + .fb-title { margin-left: 4px; }
+/* 이전 문제 다시 보기 */
+body.qpast #view > :not(#qPast), body.qpast #lsFwd { display: none !important; }
+#qPast { padding-top: 6px; }
+#qPast .fb { position: static; }
+#qPast .q-fb { box-shadow: none; animation: none; }
+#qPast button:disabled { opacity: 1; }
